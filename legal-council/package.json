@@ -43,7 +43,7 @@
     "better-sqlite3": "12.11.1",
     "commander": "^15.1.0",
     "fflate": "^0.8.4",
-    "inquirer": "^12.0.0",
+    "inquirer": "^16.0.2",
     "js-yaml": "^5.6.1",
     "keytar": "^7.9.0",
     "pdfjs-dist": "^4.5.136",
