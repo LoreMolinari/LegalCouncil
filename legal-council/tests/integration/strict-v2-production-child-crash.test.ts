@@ -140,7 +140,7 @@ describe('production strict launch child crash', () => {
         try {
           process.kill(workerPid, 'SIGKILL');
         } catch {
-          workerExited = true;
+          // The worker has already exited.
         }
       }
       for (const { child } of workers)

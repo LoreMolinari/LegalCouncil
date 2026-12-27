@@ -8,12 +8,9 @@ const { parentPort, workerData } = require('node:worker_threads');
 
 async function extract() {
   const pdfjs = await import(workerData.pdfjsUrl);
-  const task = pdfjs.getDocument({ data: workerData.data, isEvalSupported: false });
-  const pdf = await task.promise.catch(async (err) => {
-    await task.destroy();
-    throw err;
-  });
+  const task = pdfjs.getDocument({ data: workerData.data });
   try {
+    const pdf = await task.promise;
     const pageCount = pdf.numPages;
     if (pageCount > workerData.maxPages) {
       throw new Error('the PDF has more than ' + workerData.maxPages + ' pages');
@@ -36,7 +33,7 @@ async function extract() {
     if (texts.every((text) => text.trim() === '')) return { text: '', pageCount };
     return { text: texts.join('\\n\\n--- PAGE BREAK ---\\n\\n'), pageCount };
   } finally {
-    await pdf.destroy();
+    await task.destroy();
   }
 }
 

@@ -1,5 +1,5 @@
 import Database from 'better-sqlite3';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -26,7 +26,6 @@ describe('M6 accepted response across server ownership', () => {
   it('does not expose experimental resume admission through a separate API registry', async () => {
     const directory = mkdtempSync(join(tmpdir(), 'lc-m6-cross-server-'));
     const path = join(directory, 'history.sqlite');
-    const gate = join(directory, 'gate');
     const environment = [
       'LC_CONFIG_DEFAULT_PROVIDER',
       'LC_CONFIG_GLOBAL_BUDGET_USD',
@@ -36,7 +35,6 @@ describe('M6 accepted response across server ownership', () => {
     ] as const;
     const previous = Object.fromEntries(environment.map((key) => [key, process.env[key]]));
     for (const key of environment) delete process.env[key];
-    process.env.LC_MOCK_TEST_GATE = gate;
     const ownerRegistry = new LaunchRegistry();
     const observerRegistry = new LaunchRegistry();
     const { db, input } = strictV2InitialFixture(path);
@@ -48,6 +46,7 @@ describe('M6 accepted response across server ownership', () => {
       logger: () => {},
     });
     const spawn = vi.spyOn(prespawnProcess, 'spawnStrictV2PrespawnProcess');
+    let pausedPid: number | undefined;
     try {
       const procedure = structuredClone(findProcedure('civil_ordinary'));
       for (const run of [input.snapshot.run.root, input.snapshot.run.children[0]]) {
@@ -126,6 +125,16 @@ describe('M6 accepted response across server ownership', () => {
         if (finished || Date.now() > deadline) throw new Error('Child did not reach dispatch');
         await new Promise((resolve) => setTimeout(resolve, 20));
       }
+      // Pause the worker so that it records nothing between the two sets of reads.
+      const workerPid = db
+        .prepare(
+          "SELECT worker_pid FROM strict_v2_attempts WHERE root_id = 'root' AND generation = 2",
+        )
+        .pluck()
+        .get() as number;
+      process.kill(workerPid, 'SIGSTOP');
+      pausedPid = workerPid;
+      await new Promise((resolve) => setTimeout(resolve, 100));
       const before = {
         attempts: observer.prepare('SELECT * FROM strict_v2_attempts ORDER BY generation').all(),
         decisions: observer.prepare('SELECT * FROM strict_v2_resume_decisions').all(),
@@ -196,7 +205,8 @@ describe('M6 accepted response across server ownership', () => {
           .prepare("SELECT * FROM strict_v2_call_receipts WHERE phase = 'dispatch' ORDER BY rowid")
           .all(),
       ).toEqual(before.dispatches);
-      writeFileSync(gate, 'release');
+      process.kill(workerPid, 'SIGCONT');
+      pausedPid = undefined;
       await done;
       expect(
         observer
@@ -224,7 +234,7 @@ describe('M6 accepted response across server ownership', () => {
         before.bindings,
       );
     } finally {
-      writeFileSync(gate, 'release');
+      if (pausedPid !== undefined) process.kill(pausedPid, 'SIGCONT');
       await ownerRegistry.stopAll();
       await api.close();
       observer.close();

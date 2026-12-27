@@ -225,7 +225,7 @@ describe('pre-spawn lost response after parent death', () => {
         try {
           process.kill(childPid, 'SIGKILL');
         } catch {
-          childPid = undefined;
+          // The child has already exited.
         }
       }
       for (const { child } of workers)

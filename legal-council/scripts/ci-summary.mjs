@@ -29,7 +29,7 @@
  * The script always exits 0: a broken reporter must not turn a green run red or
  * mask the exit code of the step that actually ran the suite.
  *
- * Report shape: both the core package and the gui run vitest 4 and
+ * Report shape: both the core package and the gui run vitest 5 and
  * emit the same jest-style report consumed here (top-level counters plus
  * testResults[].assertionResults[]). Counts are derived from the per-assertion
  * statuses when they are present - that is the source of truth, and the core

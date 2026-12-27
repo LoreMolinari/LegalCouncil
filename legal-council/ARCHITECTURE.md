@@ -188,7 +188,7 @@ npm run smoke:first-run   # CLI first-run sequence in a temp HOME; needs dist/
 
 GUI, from `legal-council/gui/`: `npm ci && npm run build && npm test`. Run `npm run test:e2e` for Playwright browser tests against the mocked API.
 
-The supported Node range is `>=22.13 <25` (`engines`); `legal-council/.nvmrc` pins 24 for local development (matching the native `better-sqlite3` build). Node 25 and later cannot load the pinned `better-sqlite3`. CI runs the core job on Node 22 and 24 (`.github/workflows/legal-council.yml`). `better-sqlite3` is 12.11.1, pinned exactly; version 11 crashed vitest workers on Node 24.
+The supported Node range is `>=22.13 <25` (`engines`); `legal-council/.nvmrc` pins 24 for local development (matching the native `better-sqlite3` build). Node 25 and later cannot load the pinned `better-sqlite3`. CI runs the core job on Node 22 and 24 (`.github/workflows/legal-council.yml`). `better-sqlite3` is 12.11.1, pinned exactly; version 11 crashed vitest workers on Node 24, and version 13 crashes on Node 22.13.
 
 The test layout mirrors `src/`. A test for `src/<dir>/<file>.ts` lives in `tests/<dir>/<file>.test.ts`, and `tests/providers/` mirrors `src/engine/providers/`. The main suites:
 

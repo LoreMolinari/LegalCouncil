@@ -64,7 +64,7 @@ npm run typecheck
 
 All tests must pass and all types must be clean before submitting changes.
 
-**Why `better-sqlite3` is pinned exactly (12.11.1).** It is a native module built against the Node ABI. Version 11 crashed vitest workers on Node 24. Do not bump it without running the full suite on Node 22 and 24 (CI matrix). On a `NODE_MODULE_VERSION` mismatch, run `npm rebuild better-sqlite3` under the Node version in `.nvmrc`.
+**Why `better-sqlite3` is pinned exactly (12.11.1).** It is a native module built against the Node ABI. Version 11 crashed vitest workers on Node 24, and version 13 crashes on Node 22.13. Do not bump it without running the full suite on Node 22 and 24 (CI matrix). On a `NODE_MODULE_VERSION` mismatch, run `npm rebuild better-sqlite3` under the Node version in `.nvmrc`.
 
 ---
 

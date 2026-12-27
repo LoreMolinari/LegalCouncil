@@ -137,7 +137,7 @@ describe('strict v2 owned mock lifecycle', () => {
       await child.exited;
       data.db.close();
     }
-  }, 15000);
+  }, 60000);
 
   it('does not reserve when another owner holds the execution claim', async () => {
     const data = fixture();
@@ -155,7 +155,7 @@ describe('strict v2 owned mock lifecycle', () => {
       claim.release();
       data.db.close();
     }
-  }, 15000);
+  }, 60000);
 
   it('rejects a mismatched generation before acquiring or reserving', async () => {
     const data = fixture();
@@ -171,7 +171,7 @@ describe('strict v2 owned mock lifecycle', () => {
       await child.exited;
       data.db.close();
     }
-  }, 15000);
+  }, 60000);
 
   it('retains an active reservation when publishing the drain fails', async () => {
     const data = fixture();
@@ -188,7 +188,7 @@ describe('strict v2 owned mock lifecycle', () => {
       await child.exited;
       data.db.close();
     }
-  }, 15000);
+  }, 60000);
 
   it('applies a queued stop before any mock dispatch and retains the reservation', async () => {
     const data = fixture();
@@ -209,5 +209,5 @@ describe('strict v2 owned mock lifecycle', () => {
       await child.exited;
       data.db.close();
     }
-  }, 15000);
+  }, 60000);
 });

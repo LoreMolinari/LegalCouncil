@@ -16,7 +16,7 @@ if (mode === 'supervisors') {
     'process.exit(0)',
   ]);
   let during = false;
-  let after = false;
+  let after;
   try {
     secondExit.spawnStrictV2HandshakenExitWorker(binding, process.execPath, ['-e', '']);
   } catch {

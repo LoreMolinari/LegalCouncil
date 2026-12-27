@@ -1,4 +1,4 @@
-// ESLint 9 flat config for the core package (src/ and tests/).
+// ESLint 10 flat config for the core package (src/ and tests/).
 // The GUI has its own ESLint config in gui/eslint.config.mjs.
 
 import js from '@eslint/js';

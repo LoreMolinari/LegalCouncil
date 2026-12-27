@@ -10,15 +10,27 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
-    # Major versions of these are updated by hand: @types/node follows the
-    # supported Node.js versions, TypeScript majors need code changes, and the
-    # tests start vite-node by a file path that version 6 moved.
+    # Major versions of these are updated by hand:
+    # - @types/node follows the supported Node.js versions.
+    # - TypeScript majors need code changes.
+    # - The tests start vite-node by a file path that version 6 moved.
+    # - better-sqlite3 13 crashes on Node.js 22.13, and inquirer 15 and later need
+    #   22.22.2. Both wait until the oldest supported Node.js version goes up.
+    # - eslint-plugin-react, used by the GUI, does not support ESLint 10.
     ignore:
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
       - dependency-name: typescript
         update-types: ['version-update:semver-major']
       - dependency-name: vite-node
+        update-types: ['version-update:semver-major']
+      - dependency-name: better-sqlite3
+        update-types: ['version-update:semver-major']
+      - dependency-name: inquirer
+        update-types: ['version-update:semver-major']
+      - dependency-name: eslint
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@eslint/js'
         update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /

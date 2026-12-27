@@ -49,6 +49,7 @@ export function readApiToken(path: string = apiTokenPath()): string {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     throw new Error(
       `No API token at ${path}. Start the server with \`lc serve\` first; it creates the token.`,
+      { cause: error },
     );
   }
   const token = text.trim();

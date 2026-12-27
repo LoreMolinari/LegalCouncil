@@ -27,9 +27,10 @@ const MAX_PDF_PAGES = 3000;
 /** Extraction stops and refuses the document once its text passes this many characters. */
 const MAX_PDF_TEXT_CHARS = 20_000_000;
 
+/** The legacy build: the standard one needs JavaScript features Node 22 and 24 do not have. */
 function pdfjsPath(): string {
   try {
-    return createRequire(import.meta.url).resolve('pdfjs-dist');
+    return createRequire(import.meta.url).resolve('pdfjs-dist/legacy/build/pdf.mjs');
   } catch {
     throw new Error('PDF parsing is unavailable: pdfjs-dist is not installed');
   }

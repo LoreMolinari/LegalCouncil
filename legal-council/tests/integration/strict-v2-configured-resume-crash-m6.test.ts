@@ -335,7 +335,7 @@ describe('configured supervised resume dispatch crash', () => {
         try {
           process.kill(workerPid, 'SIGKILL');
         } catch {
-          workerExited = true;
+          // The worker has already exited.
         }
       }
       if (done) await done.catch(() => undefined);

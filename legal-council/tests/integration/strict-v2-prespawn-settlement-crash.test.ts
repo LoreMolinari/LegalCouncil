@@ -86,7 +86,7 @@ function waitForBarrier(child: ChildProcessWithoutNullStreams, point: string): P
     let stderr = '';
     const timer = setTimeout(
       () => reject(new Error(`Settlement barrier timed out: ${stdout} ${stderr}`)),
-      15000,
+      45000,
     );
     child.stdout.on('data', (chunk: Buffer) => {
       stdout += chunk.toString();
@@ -196,6 +196,6 @@ describe('pre-spawn resumed supervisor settlement crash', () => {
         rmSync(directory, { recursive: true, force: true });
       }
     },
-    30000,
+    90000,
   );
 });

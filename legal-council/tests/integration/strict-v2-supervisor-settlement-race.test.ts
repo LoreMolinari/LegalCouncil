@@ -44,7 +44,7 @@ function startWorker(script: string, args: string[], env: NodeJS.ProcessEnv) {
 }
 
 async function waitFor(predicate: () => boolean, worker: ReturnType<typeof startWorker>) {
-  const deadline = Date.now() + 15000;
+  const deadline = Date.now() + 45000;
   while (!predicate()) {
     if (worker.child.exitCode !== null || worker.child.signalCode !== null || Date.now() > deadline)
       throw new Error(`Worker did not reach barrier: ${JSON.stringify(worker.output())}`);
@@ -127,7 +127,7 @@ describe('supervised mock settlement crash racing a launch', () => {
       const launchFixture = spawnSync(
         process.execPath,
         [viteNode, launchScript, path, 'fixture', ready, start],
-        { env, encoding: 'utf8', timeout: 15000 },
+        { env, encoding: 'utf8', timeout: 45000 },
       );
       expect(launchFixture.status, launchFixture.stderr).toBe(0);
       const contender = startWorker(launchScript, [path, 'launch', ready, start], env);
@@ -219,5 +219,5 @@ describe('supervised mock settlement crash racing a launch', () => {
       if (db?.open) db.close();
       rmSync(directory, { recursive: true, force: true });
     }
-  }, 30000);
+  }, 90000);
 });

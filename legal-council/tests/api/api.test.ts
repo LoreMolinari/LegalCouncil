@@ -46,7 +46,7 @@ async function call(
     headers['Content-Type'] ??= 'application/json';
   const response = await fetch(url(path), { method, headers, body: payload });
   const text = await response.text();
-  let json: any = undefined;
+  let json: any;
   try {
     json = text ? JSON.parse(text) : undefined;
   } catch {
@@ -75,7 +75,7 @@ function plainRequest(options: {
     const finish = () => {
       if (settled) return;
       settled = true;
-      let json: any = undefined;
+      let json: any;
       try {
         json = text ? JSON.parse(text) : undefined;
       } catch {

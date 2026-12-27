@@ -92,7 +92,12 @@ export function parseCorpusSource(raw: string): CorpusSource {
     try {
       parsed = yaml.load(raw);
     } catch (err) {
-      throw new Error(`Invalid corpus source: ${err instanceof Error ? err.message : String(err)}`);
+      throw new Error(
+        `Invalid corpus source: ${err instanceof Error ? err.message : String(err)}`,
+        {
+          cause: err,
+        },
+      );
     }
   }
   if (!isRecord(parsed) || typeof parsed.lawName !== 'string' || parsed.lawName.trim() === '')
