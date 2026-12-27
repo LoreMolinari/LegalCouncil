@@ -13,14 +13,21 @@ import { strictV2InitialFixture } from '../db/strict-v2-accepted-fixture.js';
 const [path, role, release] = process.argv.slice(2);
 if (!path || !role || !release) throw new Error('Expected database path, role and release path');
 
-if (role === 'recovery') {
+if (role === 'recovery' || role === 'recovery-retry') {
   const db = new Database(path, { fileMustExist: true, timeout: 10000 });
   prepareStrictV2Writer(db);
   const observation = observeStrictV2DeadOwner(db, 'root');
   if (!observation) throw new Error('Missing owner observation');
   writeSync(1, `observed:${observation.rootRevision}\n`);
   writeSync(1, 'attempting\n');
-  writeSync(1, `recovered:${recoverStrictV2DeadOwner(db, observation)}\n`);
+  let recovered = recoverStrictV2DeadOwner(db, observation);
+  // A killed worker frees its lock before the system reaps its PID, so an early check may refuse.
+  const deadline = Date.now() + (role === 'recovery-retry' ? 10_000 : 0);
+  while (!recovered && Date.now() < deadline) {
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
+    recovered = recoverStrictV2DeadOwner(db, observation);
+  }
+  writeSync(1, `recovered:${recovered}\n`);
   db.close();
 } else if (role === 'worker') {
   const { db, input } = strictV2InitialFixture(path);

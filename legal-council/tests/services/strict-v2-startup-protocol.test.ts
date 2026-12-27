@@ -13,6 +13,8 @@ const source = `
     });
     process.send({ protocol, kind: 'handshake-ready', pid: process.pid });
   });
+  // Stay alive after answering: an early exit would settle the startup before the callback.
+  setInterval(() => {}, 1000);
   process.send({ protocol, kind: 'startup-ready', pid: process.pid });
 `;
 

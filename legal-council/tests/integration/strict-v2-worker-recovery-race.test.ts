@@ -64,7 +64,8 @@ describe('strict worker dispatch racing dead-owner recovery', () => {
         const worker = start(path, 'worker', release);
         workers.push(worker);
         await waitFor(worker, 'dispatch-uncommitted');
-        const recovery = start(path, 'recovery', release);
+        const role = outcome === 'rollback' ? 'recovery-retry' : 'recovery';
+        const recovery = start(path, role, release);
         workers.push(recovery);
         await waitFor(recovery, 'observed:2');
         await waitFor(recovery, 'attempting');
