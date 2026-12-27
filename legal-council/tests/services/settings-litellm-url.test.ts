@@ -1,0 +1,111 @@
+import type Database from 'better-sqlite3';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { closeDb, openTestDb } from '../../src/db/index.js';
+import { readConfig, settingsView, validateConfigValue } from '../../src/services/settings.js';
+import { createApiServer } from '../../src/api/server.js';
+
+describe('litellm_base_url validation', () => {
+  it.each([
+    'http://localhost:4000',
+    'http://127.0.0.1:4000/v1',
+    'http://127.12.0.3:4000',
+    'http://[::1]:4000',
+    'https://proxy.example/v1',
+    'https://10.0.0.5:4000',
+    '',
+  ])('accepts %j', (url) => {
+    expect(validateConfigValue('litellm_base_url', url)).toBe(url);
+  });
+
+  it.each([
+    'http://proxy.example:4000',
+    'http://10.0.0.5:4000',
+    'http://192.168.1.2/v1',
+    'http://localhost.evil.example',
+    'http://127.0.0.1.nip.io',
+    'http://[::2]:4000',
+  ])('refuses plain http to the non-loopback host %j', (url) => {
+    expect(() => validateConfigValue('litellm_base_url', url)).toThrow(
+      /only allowed for a loopback/,
+    );
+  });
+
+  it('still refuses other schemes and embedded credentials', () => {
+    expect(() => validateConfigValue('litellm_base_url', 'ftp://proxy')).toThrow(/http or https/);
+    expect(() => validateConfigValue('litellm_base_url', 'https://u:p@proxy.example')).toThrow(
+      /credentials/,
+    );
+  });
+});
+
+describe('PUT /settings with an unparseable litellm_base_url', () => {
+  afterEach(() => closeDb());
+
+  it('answers 400 without echoing the value or the credential in it', async () => {
+    const token = 'test-token';
+    const server = createApiServer({ db: openTestDb(), token, logger: () => {} });
+    const base = (await server.listen(0)).url;
+    try {
+      const response = await fetch(`${base}/api/v1/settings`, {
+        method: 'PUT',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ litellm_base_url: 'http://user:sk-secret@ 127.0.0.1' }),
+      });
+      expect(response.status).toBe(400);
+      const text = await response.text();
+      expect(text).toMatch(/Invalid litellm_base_url/);
+      expect(text).not.toContain('sk-secret');
+      expect(text).not.toContain('user:');
+    } finally {
+      await server.close();
+    }
+  });
+});
+
+describe('LC_CONFIG_LITELLM_BASE_URL environment override', () => {
+  let db: Database.Database;
+
+  beforeEach(() => {
+    db = openTestDb();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    closeDb();
+  });
+
+  it('refuses plain http to a non-loopback host', () => {
+    vi.stubEnv('LC_CONFIG_LITELLM_BASE_URL', 'http://10.0.0.5:4000');
+    expect(() => readConfig(db)).toThrow(/LC_CONFIG_LITELLM_BASE_URL.*only allowed for a loopback/);
+    expect(() => settingsView(db)).toThrow(/LC_CONFIG_LITELLM_BASE_URL/);
+  });
+
+  it.each(['https://user:s3cret-pw@proxy.example', 'http://user:s3cret-pw@10.0.0.5:4000'])(
+    'refuses embedded credentials without echoing them: %s',
+    (url) => {
+      vi.stubEnv('LC_CONFIG_LITELLM_BASE_URL', url);
+      let message = '';
+      try {
+        settingsView(db);
+      } catch (error) {
+        message = error instanceof Error ? error.message : String(error);
+      }
+      expect(message).toMatch(/LC_CONFIG_LITELLM_BASE_URL.*credentials/);
+      expect(message).not.toContain('s3cret-pw');
+      expect(message).not.toContain('user:');
+    },
+  );
+
+  it('uses a valid override, trimmed', () => {
+    vi.stubEnv('LC_CONFIG_LITELLM_BASE_URL', '  https://proxy.example/v1  ');
+    expect(readConfig(db).litellm_base_url).toEqual({
+      value: 'https://proxy.example/v1',
+      source: 'environment',
+    });
+  });
+
+  it('keeps the mock provider override that demo and end-to-end runs use', () => {
+    vi.stubEnv('LC_CONFIG_DEFAULT_PROVIDER', 'mock');
+    expect(readConfig(db).default_provider).toEqual({ value: 'mock', source: 'environment' });
+  });
+});

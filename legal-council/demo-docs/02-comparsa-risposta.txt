@@ -1,0 +1,74 @@
+COMPARSA DI COSTITUZIONE E RISPOSTA
+
+TRIBUNALE CIVILE DI MILANO
+
+Sezione I, Giudice Dott.ssa Calpurnia
+
+BETA ESEMPIO S.P.A.
+
+Con la presente, BETA ESEMPIO S.P.A. (di seguito "CONVENUTA"), costituita nella presente udienza in persona del Dr. Filano, procuratore presso il Tribunale di Milano, con il patrocinio degli Avv. Mevio e Seia dello Studio Legale Esempio Due, contro-richiama ALFA ESEMPIO S.R.L. (di seguito "RICorrentE") e risponde quanto segue:
+
+PREMESSO IN FATTO
+
+1. Il contratto stipulato il 15 gennaio 2023 (di seguito "Contratto") prevedeva una fase di sviluppo di 18 mesi, con consegne intermedie validate da ALFA ESEMPIO S.R.L.
+
+2. La fase 1 (moduli base — contabilità e fatturazione) è stata completata entro il termine contrattuale di 12 mesi. La consegna del prototipo è avvenuta il 20 settembre 2023 con verbale di accettazione provvisoria firmato dai responsabili ALFA ESEMPIO S.R.L. (sig. Sempronio e sig. Caia).
+
+3. Le critiche sollevate da ALFA ESEMPIO S.R.L. nella presente azione riguardano:
+   a) Il calcolo IVA: il sistema calcola correttamente l'IVA secondo i tabellar vigenti. È ALFA ESEMPIO S.R.L. che non ha fornito le configurazioni aggiornate dell'Agenzia delle Entrate, come previsto dall'art. 8.3 del Contratto ("Il Committente si obbliga a fornire tempestivamente le modifiche normative pertinenti").
+   
+   b) L'integrazione bancaria: BETA ESEMPIO S.P.A. ha sviluppato l'integrazione con il canale business di Banca Esempio. È ALFA ESEMPIO S.R.L. che non ha fornito i certificati SSL aziendali richiesti per la certificazione SSL, come previsto dall'art. 8.3 del Contratto ("Il Committente si obbliga a fornire tempestivamente le modifiche normative pertinenti").
+
+   c) FatturaPA: il modulo è stato sviluppato in conformità al modello FatturaPA v1.6.2. L'Agenzia delle Entrate ha successivamente pubblicato la versione v2.0.0 con variazioni non retroattive (Circolare 15/2024). BETA ESEMPIO S.P.A. ha già sviluppato un aggiornamento a v2.0.0 pronto per la distribuzione (versione 1.2.1, in attesa di rilascio).
+
+   d) Tempi di elaborazione: le specifiche tecniche prevedevano tempi di elaborazione "entro limiti accettabili" (art. 5.1). I test condotti hanno evidenziato tempi di risposta nell'ordine di 2-3 secondi, entro i limiti di accettabilità del settore. Le analisi di carico condotte da terzi, senza il mandato della Parte Contraria, non sono utilizzabili.
+
+4. La fase 2 (modulo gestione magazzino) era prevista con inizio il 1° luglio 2024, non il 1° marzo 2024 come dichiarato da ALFA ESEMPIO S.R.L. all'art. 6 della citazione. L'avanzamento della fase 2 era subordinato alla validazione finale della fase 1, non ancora ottenuta a causa delle contestazioni postume di ALFA ESEMPIO S.R.L.
+
+5. Con PEC del 22 marzo 2024, BETA ESEMPIO S.P.A. ha offerto un piano di lavoro per la messa a norma del software, comprensivo di:
+   - Aggiornamento moduli IVA e FatturaPA: 2 settimane
+   - Integrazione bancaria: 1 settimana
+   - Ottimizzazione prestazioni: 3 settimane
+   TOTALE: 6 settimane dalla firma di un integrativo contrattuale.
+
+ALFA ESEMPIO S.R.L. ha respinto tale proposta senza alcuna motivazione, con PEC del 5 aprile 2024.
+
+IN DIRITTO
+
+Si eccepisce, per quanto di competenza:
+
+1. L'eccezione di eccezione di inammissibilità della domanda per carenza di precettività della messa in mora (art. 1454 c.c.), poiché la PEC del 15 marzo 2024 non individuava i singoli vizi oggetto di rimedio.
+
+2. L'eccezione di decorrenza prescrizione triennale (art. 2946 c.c.) sulla pretesa risarcitoria, non ancora maturata.
+
+3. Nel merito, si deduce:
+   a) La piena esecuzione della fase 1, con verbale di accettazione provvisoria.
+   b) L'inadempimento di ALFA ESEMPIO S.R.L. in ordine agli obblighi di collaborazione (art. 1175 c.c.).
+   c) L'assenza di danno, poiché il software è utilizzabile per il 80% delle funzionalità aziendali.
+   d) La disponibilità al risanamento, che esclude la risoluzione per inadempimento (art. 1454 c.c., ultimo comma).
+
+4. Si richiede la costituzione di un CTU per verificare lo stato di conformità del software, con l'indicazione del collegio CTU il Dott. Ing. Calpurnio (Albo degli Ingegneri di Milano, n. 00000).
+
+P.Q.M.
+
+SI RICHIEDE ALLA C.S.
+di rigettare integralmente le domande attorne e, in via eventuale:
+a) La dichiarazione di conformità del software alle specifiche contrattuali (con CTU);
+b) La condanna di ALFA ESEMPIO S.R.L. al pagamento delle spese di lite.
+
+Milano, 10 aprile 2024
+
+Avv. Mevio
+Avv. Seia
+Studio Legale Esempio Due
+Via Esempio 4, Milano
+PEC: studio.due@pec.example
+
+F.to Avv. Mevio
+
+Allegati:
+A - Verbale di accettazione provvisoria fase 1 (20/09/2023)
+B - Specifiche tecniche aggiornate del software
+C - PEC offerta di risanamento del 22 marzo 2024
+D - PEC rifiuto di ALFA ESEMPIO S.R.L. del 5 aprile 2024
+E - Report di testing di terze parti (non vincolante)

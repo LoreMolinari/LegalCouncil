@@ -1,0 +1,35 @@
+# Dependencies (no trailing slash: a node_modules symlink, as in a git worktree, must be ignored too)
+node_modules
+
+# Build output
+dist/
+legal-council/dist/
+gui/dist/
+legal-council/gui/dist/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Pi session exports
+pi-session-*
+
+# Environment
+.env
+.env.*
+
+# Database
+*.db
+
+# IDE
+.vscode/
+.idea/
+
+# Logs
+*.log
+npm-debug.log*
+
+.pi
+code-reviews/
+# Local scratch files and verification evidence
+.scratch/

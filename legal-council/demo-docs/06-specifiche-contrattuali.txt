@@ -1,0 +1,148 @@
+# Specifiche Tecniche Contrattuali
+
+**Contratto di fornitura software** — ALFA ESEMPIO S.R.L. / BETA ESEMPIO S.P.A.
+**Data stipula**: 15 gennaio 2023
+**Valore totale**: € 250.000,00
+**Durata**: 18 mesi (fase 1) + 6 mesi (fase 2)
+
+---
+
+## 1. Oggetto del Contratto
+
+BETA ESEMPIO S.P.A. si obbliga a sviluppare, consegnare e mettere in produzione un sistema ERP (Enterprise Resource Planning) personalizzato per ALFA ESEMPIO S.R.L., comprendente i seguenti moduli:
+
+- **Modulo 1 — Contabilità e Fatturazione** (consegna: 15 luglio 2023)
+- **Modulo 2 — Gestione Magazzino** (consegna: 1° marzo 2024)
+- **Modulo 3 — Risorse Umane** (consegna: 1° settembre 2024)
+
+## 2. Architettura Tecnologica
+
+Il sistema dovrà essere sviluppato con le seguenti tecnologie:
+- Backend: servizi REST
+- Frontend: applicazione web
+- Database: relazionale
+- Infrastruttura: cloud pubblico con dati nell'Unione europea
+- CI/CD: pipeline automatizzata
+- Containerizzazione: container orchestrati
+
+## 3. Specifiche Funzionali — Modulo Contabilità
+
+### 3.1 Gestione Partite Contabili
+- Registrazione automatica delle partite da documenti di supporto
+- Classificazione automatica secondo piano dei conti UNI-ISO
+- Audit trail completo di ogni modifica
+
+### 3.2 Calcolo IVA
+- Implementazione motore calcolo IVA con tabelle configurabili
+- **Aggiornamento automatico delle aliquote IVA da fonti ufficiali Agenzia delle Entrate** (art. 3.2.a)
+- Gestione regimi IVA speciali (forfettario, IVA fuori UE, reverse charge)
+- Generazione dichiarazione IVA periodica
+
+### 3.3 Integrazione Bancaria
+- Connessione API con canale business di Banca Esempio
+- **Fornitura certificati SSL CA-validated a cura di ALFA ESEMPIO S.R.L.** (art. 3.3.b)
+- Conciliazione automatica dei pagamenti
+- Generazione file XML per bonifici SEPA
+
+### 3.4 Fatturazione Elettronica
+- Generazione fatture in formato FatturaPA v1.6.2 o successiva
+- Invio automatico al SDI (Sistema di Interscambio)
+- Ricezione e validazione fatture passive
+- Archiviazione conforme al D.Lgs. 44/2017
+
+## 4. Prestazioni
+
+### 4.1 Tempi di Risposta
+- Operazioni contabili singole: ≤ 2 secondi
+- Elaborazioni batch (10.000 righe): ≤ 5 secondi
+- Tempo di avvio dell'applicazione: ≤ 10 secondi
+
+### 4.2 Disponibilità
+- SLA 99.5% (max 3.65 ore di downtime/mese)
+- Backup giornaliero con retention 90 giorni
+
+## 5. Requisiti Non Funzionali
+
+### 5.1 Sicurezza
+- Autenticazione OAuth 2.0 con MFA
+- Crittografia dati a riposo (AES-256)
+- Crittografia dati in transito (TLS 1.3)
+- Logging completo degli accessi (max 256 bit)
+
+### 5.2 Usabilità
+- Interfaccia responsive (desktop, tablet, mobile)
+- Supporto accessibilità WCAG 2.1 AA
+- Interfaccia bilingue (Italiano/Inglese)
+
+## 6. Consegne e Validazione
+
+### 6.1 Prototipo Fase 1
+- Consegna prototipo: 15 aprile 2023
+- Validazione: 15 maggio 2023
+
+### 6.2 Versione Beta
+- Consegna beta: 15 giugno 2023
+- Testing: 30 giorni
+- Accettazione: 15 luglio 2023
+
+### 6.3 Versione Finale
+- Consegna finale: 1° settembre 2023
+- Validazione: 30 giorni
+- Messa in produzione: 1° ottobre 2023
+
+### 6.4 Validazione
+- Ciascuna consegna è soggetta a validazione da parte di ALFA ESEMPIO S.R.L. entro 30 giorni
+- La validazione non avviene se non si risponde entro 30 giorni
+- In caso di vizi, BETA ESEMPIO S.P.A. ha 30 giorni per la rimozione
+
+## 7. Obblighi delle Parti
+
+### 7.1 BETA ESEMPIO S.P.A.
+- Sviluppo conforme alle specifiche
+- Formazione del personale (40 ore)
+- Assistenza post-consegna (24 mesi)
+- Aggiornamenti di sicurezza
+
+### 7.2 ALFA ESEMPIO S.R.L.
+- Fornitura specifiche dettagliate (completate entro 15 febbraio 2023)
+- Assegnazione responsabile di progetto (sig. Sempronio)
+- **Fornitura certificati SSL e credenziali API** (art. 7.2.b)
+- **Fornitura aggiornamenti normativi tempestivamente** (art. 7.2.c)
+- Accesso a sistemi esistenti (ERP contabile in uso)
+
+## 8. Prezzo e Pagamenti
+
+### 8.1 Prezzo Globale
+€ 250.000,00 (IVA esclusa)
+
+### 8.2 Modalità di Pagamento
+- 30% alla stipula: € 75.000,00
+- 40% alla consegna prototipo: € 100.000,00
+- 30% alla consegna finale: € 75.000,00
+
+### 8.3 Penali
+- RITARDO CONSEGNA: 0.5% del valore contrattuale per ogni settimana di ritardo (max 10%)
+- INADEMPIMENTO: risarcimento del danno effettivo
+
+## 9. Proprietà Intellettuale
+
+Il software sviluppato è proprietà esclusiva di ALFA ESEMPIO S.R.L.
+BETA ESEMPIO S.P.A. mantiene i diritti sui componenti riutilizzabili (librerie, framework).
+
+## 10. Risoluzione
+
+Il contratto può essere risolto per:
+- Inadempimento (art. 1453 c.c.)
+- Fallimento di una delle parti
+- Mutuo accordo
+
+## 11. Legge Applicabile e Foro Competente
+
+Legge italiana
+Foro competente: Tribunale di Milano
+
+---
+
+**Allegato A**: Specifiche tecniche dettagliate (12 pagine)
+**Allegato B**: Piano di progetto (Gantt, 8 pagine)
+**Allegato C**: Organigramma team di sviluppo

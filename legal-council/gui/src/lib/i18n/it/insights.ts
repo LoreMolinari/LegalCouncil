@@ -1,0 +1,21 @@
+export default {
+  insights: {
+    title: 'Analisi strategica',
+    strengths: 'Punti di forza',
+    weaknesses: 'Punti di debolezza',
+    lead: "L'analisi viene generata dalle esecuzioni completate di una pratica.",
+    notGenerated: "Per questa pratica non è ancora stata generata un'analisi.",
+    generate: 'Genera analisi',
+    generating: 'Generazione in corso…',
+    generated: 'Analisi generata.',
+    actionablePoints: 'Punti operativi',
+    asData: 'Risultati generati da un modello: non costituiscono consulenza legale.',
+    other: 'Altri elementi',
+    noContent: "L'analisi è vuota.",
+    casesTitle: 'Pratiche',
+    casesLead: 'Apri una pratica e scegli la sua scheda Analisi.',
+    openCase: 'Apri analisi',
+    noCases: 'Nessuna pratica.',
+    null: 'Non disponibile',
+  },
+};

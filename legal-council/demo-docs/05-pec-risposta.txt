@@ -1,0 +1,50 @@
+COMUNICAZIONE PEC — BETA ESEMPIO S.P.A.
+
+Mittente: legale@pec.beta.example
+Destinatario: studio.uno@pec.example
+Data: 22 marzo 2024, ore 14:32
+Oggetto: Risposta messa in mora — offerta di risanamento contrattuale
+Prot. interno: VTS/2024/0032
+
+Spett.le Studio Legale Esempio Uno
+Att.mr: Avv. Sempronia, Dott.ssa Mevia
+
+Con la presente, in risposta alla Vostra PEC del 15 marzo 2024 (prot. n. 2024/0315-PEC), Vi comunichiamo quanto segue:
+
+1. BETA ESEMPIO S.P.A. prende atto della messa in mora ed intende risolverla attraverso un piano di risanamento, come previsto dall'art. 1454 c.c., ultimo comma.
+
+2. Il sottostante Contratto di fornitura software del 15 gennaio 2023 ha previsto uno sviluppo di 18 mesi per la fase 1 e 6 mesi per la fase 2. La fase 1 è stata completata entro i tempi previsti, con consegna del prototipo il 20 settembre 2023.
+
+3. Le specifiche funzioni richieste per il modulo contabilità includevano:
+   a) Gestione partite contabili, diario, libro mastro
+   b) Calcolo IVA con tabelle configurabili
+   c) Generazione fatture elettroniche
+   d) Integrazione bancaria con Banca Esempio
+   e) Tempi di elaborazione entro 5 secondi
+
+4. Tutte queste funzionalità sono state implementate e testate. Le specifiche contrattuali non menzionavano un "aggiornamento automatico delle aliquote IVA" come funzionalità obbligatoria (si veda art. 3.2.b, non 3.2.a). L'interpretazione data da ALFA ESEMPIO S.R.L. non è condivisa.
+
+5. Per quanto riguarda FatturaPA, il sistema è conforme allo standard v1.6.2, che era l'obbligatorio al momento della consegna. Lo standard v2.0.0 è entrato in vigore solo il 1° settembre 2024, con obbligo di adempimento dal 1° gennaio 2025. Non vi è alcun inadempimento.
+
+6. L'integrazione bancaria è stata completata. Il problema segnalato da ALFA ESEMPIO S.R.L. riguarda la fornitura di certificati SSL, che era a carico di ALFA ESEMPIO S.R.L. ai sensi dell'art. 8.3 del Contratto ("Il Committente fornirà tutti i certificati e le credenziali necessarie").
+
+7. Il modulo gestione magazzino (fase 2) non era ancora in sviluppo per due ragioni:
+   a) La fase 2 era subordinata alla validazione finale della fase 1, che non è avvenuta per le contestazioni di ALFA ESEMPIO S.R.L.
+   b) Il branch è stato creato il 1° luglio 2024, come documentato dal log Git.
+
+8. BETA ESEMPIO S.P.A. è disponibile a risolvere le questioni in modo bonario, offrendo il seguente piano:
+   a) Aggiornamento modulo IVA e FatturaPA a v2.0.0: gratuito, entro 30 giorni.
+   b) Integrazione bancaria: assistenza gratuita per la configurazione SSL, entro 15 giorni.
+   c) Avvio sviluppo fase 2: entro 30 giorni dalla validazione finale della fase 1.
+   d) Il piano NON comporta alcun costo aggiuntivo, in quanto tutte le funzionalità rientrano nel Contratto originale.
+
+9. Restiamo disponibili per una riunione tecnica nel prossimo futuro per discutere il piano di risanamento.
+
+Cordiali saluti,
+
+Ing. Caio
+Amministratore Delegato
+BETA ESEMPIO S.P.A.
+
+PEC: legale@pec.beta.example
+Tel.: +39 02 0000000

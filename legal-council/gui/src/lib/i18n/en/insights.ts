@@ -1,0 +1,21 @@
+export default {
+  insights: {
+    title: 'Strategic analysis',
+    strengths: 'Strengths',
+    weaknesses: 'Weaknesses',
+    lead: 'Analysis is generated from the completed runs of a case.',
+    notGenerated: 'No analysis has been generated for this case yet.',
+    generate: 'Generate analysis',
+    generating: 'Generating…',
+    generated: 'Analysis generated.',
+    actionablePoints: 'Actionable points',
+    asData: 'Shown as data from the template analysis, not as legal advice.',
+    other: 'Other findings',
+    noContent: 'The analysis is empty.',
+    casesTitle: 'Cases',
+    casesLead: 'Open a case and choose its Analysis tab.',
+    openCase: 'Open analysis',
+    noCases: 'No cases yet.',
+    null: 'Not available',
+  },
+};

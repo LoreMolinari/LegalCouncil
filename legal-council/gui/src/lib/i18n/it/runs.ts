@@ -1,0 +1,87 @@
+export default {
+  runs: {
+    setup: {
+      procedure: 'Procedura',
+      noProcedures: 'Il server non fornisce procedure disponibili.',
+      nRuns: 'Numero di simulazioni',
+      nRunsHint: 'Da 1 a 10.',
+      cap: 'Tetto di costo stimato (USD, facoltativo)',
+      capHint: 'Lascia il campo vuoto per usare il tetto suggerito.',
+      estimate: 'Stima costo',
+      estimating: 'Stima in corso…',
+      engine: 'Motore (provider e modello usati dalle esecuzioni)',
+      create: 'Crea esecuzione',
+      creating: 'Creazione…',
+      created: 'Esecuzione creata. Conferma il costo per avviarla.',
+      changed: "Hai modificato le impostazioni dell'esecuzione. Ripeti la stima prima di crearla.",
+      dossierNotFinalized: "Finalizza il dossier prima di stimare un'esecuzione.",
+    },
+    estimate: {
+      title: 'Stima dei costi',
+      total: 'Costo stimato totale',
+      perRun: 'Costo stimato per simulazione',
+      suggestedCap: 'Tetto suggerito',
+      breakdown: 'Dettaglio',
+      breakdownRow: '{{turns}} chiamate · {{cost}}',
+      pricedFor: 'Stima per {{model}}.',
+      noModel:
+        'Questa stima usa tariffe indicative. Scegli un modello nelle impostazioni per ottenere una stima specifica.',
+      note: 'Stima, non addebito del provider. I costi effettivi possono differire. La stima non include scrittura o conservazione della cache.',
+    },
+    list: {
+      title: 'Esecuzioni di questa pratica',
+      empty: 'Nessuna esecuzione.',
+      created: 'Creata il',
+      nRuns: 'Numero di simulazioni: {{count}}',
+      spend: 'Spesa stimata',
+    },
+    status: {
+      pending: 'In attesa',
+      running: 'In esecuzione',
+      stopping: 'Interruzione in corso',
+      completed: 'Completata',
+      stopped_at_cap: 'Fermata al tetto di costo stimato',
+      stopped: "Interrotta dall'utente",
+      errored: 'Errore',
+    },
+    detail: {
+      title: 'Esecuzione',
+      noRun: "Seleziona un'esecuzione per vederne lo stato.",
+      estimate: 'Costo stimato',
+      cap: 'Tetto di costo stimato',
+      completed: 'Terminata il',
+      launchTitle: 'Avvia questa esecuzione',
+      launchConfirm: 'Confermo il costo stimato e il tetto per questa esecuzione.',
+      launchBody:
+        'Costo stimato {{estimate}}, tetto stimato {{cap}}. Le cifre vengono dal motore e possono differire dalla spesa finale.',
+      launch: 'Avvia esecuzione',
+      launching: 'Avvio…',
+      launched: 'Esecuzione avviata.',
+      stop: 'Interrompi esecuzione',
+      stopping: 'Interruzione…',
+      stopRequested: "Interruzione richiesta. L'esecuzione si ferma al prossimo passaggio.",
+      stopNotHere:
+        'Questa esecuzione non è in corso in questo processo del server, quindi non può essere interrotta da qui.',
+      running:
+        "In corso. Il motore non riporta una percentuale; l'avanzamento è mostrato come voci di trascrizione.",
+      entries_one: '{{count}} voce di trascrizione',
+      entries_other: '{{count}} voci di trascrizione',
+      transcript: 'Trascrizione',
+      transcriptEmpty: 'Nessuna voce di trascrizione.',
+      transcriptRaw: 'Voce {{index}}',
+      budgetStop:
+        "L'esecuzione si è fermata perché ha raggiunto il tetto di costo stimato ({{cap}}). Potrebbero essere disponibili risultati parziali.",
+      stoppedNote:
+        "L'esecuzione è stata interrotta da te. Potrebbero essere disponibili risultati parziali.",
+      errorTitle: "L'esecuzione si è conclusa con un errore",
+      errorFallback: 'Nessun messaggio di errore fornito.',
+      viewResults: 'Vedi risultati',
+      pendingNote:
+        "Conferma il costo per avviare l'esecuzione. Non viene speso nulla finché non la avvii.",
+      spend: 'Spesa stimata finora',
+      budgetBlocked:
+        "Il tetto di questa esecuzione e quelli già riservati superano il budget globale. Interrompi un'altra esecuzione o riduci il tetto di questa.",
+      lastUpdated: 'Ultimo aggiornamento {{time}}',
+    },
+  },
+};

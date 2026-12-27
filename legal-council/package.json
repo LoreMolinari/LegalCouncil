@@ -1,0 +1,79 @@
+{
+  "name": "legal-council",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Italian mock-trial simulator driven by AI-provider agents",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "bin": {
+    "legal-council": "./dist/cli/index.js",
+    "lc": "./dist/cli/index.js"
+  },
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "scripts": {
+    "build": "tsc",
+    "build:gui": "cd gui && npm run build",
+    "setup:all": "npm ci && npm --prefix gui ci && npm run build && npm run build:gui",
+    "start": "node dist/cli/index.js serve --gui --open",
+    "demo": "node scripts/demo.mjs",
+    "dev:gui": "cd gui && npm run dev",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
+    "lint": "eslint src tests && node scripts/check-budgets.mjs",
+    "check:budgets": "node scripts/check-budgets.mjs",
+    "format": "prettier --write --ignore-path ../.prettierignore src tests scripts gui/src gui/eslint.config.mjs gui/vite.config.ts gui/vitest.config.ts gui/tailwind.config.js gui/postcss.config.js gui/index.html gui/tsconfig.json",
+    "format:check": "prettier --check --ignore-path ../.prettierignore src tests scripts gui/src gui/eslint.config.mjs gui/vite.config.ts gui/vitest.config.ts gui/tailwind.config.js gui/postcss.config.js gui/index.html gui/tsconfig.json",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.tests.json",
+    "prepare": "npm run build",
+    "cli": "node dist/cli/index.js",
+    "setup": "node dist/cli/index.js setup",
+    "db:init": "node dist/cli/index.js db init",
+    "smoke:first-run": "bash scripts/smoke-first-run.sh",
+    "test:gui": "cd gui && npm test",
+    "check:all": "npm run typecheck && npm run format:check && npm run lint && npm test && npm --prefix gui run lint && npm run build:gui && npm run test:gui"
+  },
+  "dependencies": {
+    "better-sqlite3": "12.11.1",
+    "commander": "^12.1.0",
+    "fflate": "^0.8.3",
+    "inquirer": "^12.0.0",
+    "js-yaml": "^5.4.3",
+    "keytar": "^7.9.0",
+    "pdfjs-dist": "^4.5.136",
+    "pdfkit": "^0.20.2",
+    "xml2js": "^0.6.2"
+  },
+  "devDependencies": {
+    "@types/better-sqlite3": "^7.6.11",
+    "@types/keytar": "^4.4.2",
+    "@types/node": "^22.0.0",
+    "@types/pdfkit": "^0.17.7",
+    "@types/xml2js": "^0.4.14",
+    "@vitest/coverage-v8": "^4.1.12",
+    "esbuild": "^0.28.2",
+    "eslint": "^9.0.0",
+    "prettier": "^3.9.10",
+    "typescript": "^5.4.0",
+    "typescript-eslint": "^8.74.0",
+    "vite-node": "^3.2.4",
+    "vitest": "^4.1.12"
+  },
+  "engines": {
+    "node": ">=22.13 <25",
+    "npm": ">=11.16.0"
+  },
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "allowScripts": {
+    "better-sqlite3@12.11.1": true,
+    "keytar@7.9.0": true,
+    "esbuild@0.28.2": true,
+    "fsevents": false
+  }
+}

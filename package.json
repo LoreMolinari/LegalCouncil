@@ -1,0 +1,13 @@
+{
+  "name": "legal-council-root",
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "scripts": {
+    "setup:all": "npm --prefix legal-council run setup:all",
+    "start": "npm --prefix legal-council run start",
+    "demo": "npm --prefix legal-council run demo",
+    "test": "npm --prefix legal-council test",
+    "test:gui": "npm --prefix legal-council run test:gui",
+    "check:all": "npm --prefix legal-council run check:all"
+  }
+}

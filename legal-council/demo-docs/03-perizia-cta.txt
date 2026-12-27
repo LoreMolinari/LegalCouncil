@@ -1,0 +1,83 @@
+PERIZIA TECNICA CONSULENTE TECNICO DI PARTA (CTP)
+
+Relazione tecnica sullo stato di conformità del sistema ERP "Suite Esempio v1.0" rispetto alle specifiche contrattuali del 15 gennaio 2023
+
+IL SOTTOSCRITTO
+
+Ing. Calpurnio, laureato in Ingegneria Informatica (laurea 2005), iscrivito all'Albo degli Ingegneri della Provincia di Milano al n. 00000, iscritto all'Ordine dei Periti Industriali al n. 0000, nell'ambito del presente procedimento civile pendente dinanzi al Tribunale di Milano, Sez. I, Giudice Dott.ssa Calpurnia, R.G. n. 0000/2024, nominato da ALFA ESEMPIO S.R.L. quale Consulente Tecnico di Parte (di seguito "CTP" o "Perito"),
+
+PREMESSO
+
+1. Il sottoscritto è stato incaricato da ALFA ESEMPIO S.R.L. con atto del 1° maggio 2024 per effettuare una perizia tecnica sullo stato di conformità del software "Suite Esempio v1.0", sviluppato da BETA ESEMPIO S.P.A., rispetto alle specifiche contrattuali stipulate il 15 gennaio 2023.
+
+2. Il sottoscritto ha esaminato:
+   a) Il contratto di fornitura e le specifiche tecniche allegato A;
+   b) Il sistema software installato in ambiente di test;
+   c) I verbali di accettazione provvisoria;
+   d) La documentazione tecnica fornita da BETA ESEMPIO S.P.A.
+
+ANALISI TECNICA
+
+MODULO CONTABILITÀ E FATTURAZIONE
+
+a) Calcolo IVA
+Il sistema implementa un motore di calcolo IVA con tabelle configurabili. Dopo verifica, si accerta che:
+- Le aliquote IVA (22%, 10%, 5%, 4%) sono corrette e configurabili.
+- Il sistema applica correttamente le aliquote scaglionate.
+- Il sistema NON prevede un aggiornamento automatico delle aliquote dall'Agenzia delle Entrate. Tale funzionalità era prevista dall'art. 3.2.a delle specifiche ("Il sistema dovrà ricevere aggiornamenti automatici delle aliquote IVA da fonti ufficiali"). Tale specifica non è stata implementata.
+- Il sistema permette la configurazione manuale delle aliquote, con audit trail completo.
+
+Verifica: VISSO PARZIALE — la funzionalità è implementata in parte, ma manca l'aggiornamento automatico.
+
+b) Integrazione bancaria
+Il sistema integra il canale business di Banca Esempio tramite API REST. Tuttavia:
+- L'integrazione richiede che il client fornisca certificati SSL firmati da CA certificata. ALFA ESEMPIO S.R.L. ha fornito certificati self-signed in ambiente di test, ma in produzione occorrono certificati CA-validated.
+- BETA ESEMPIO S.P.A. ha correttamente implementato il protocollo richiesto. Il problema di integrazione è stato causato da ALFA ESEMPIO S.R.L. che non ha fornito i certificati CA-validated entro i tempi previsti dall'art. 8.3 del Contratto.
+
+Verifica: ADEMPIMENTO — BETA ESEMPIO S.P.A. ha adempiuto. Il problema è imputabile a ALFA ESEMPIO S.R.L.
+
+c) FatturaPA
+Il sistema genera fatture elettroniche nel formato XML secondo lo schema FatturaPA v1.6.2.
+- BETA ESEMPIO S.P.A. aveva sviluppato per la versione v1.6.2, conforme al momento della consegna.
+- La versione v2.0.0 è stata pubblicata dall'Agenzia delle Entrate il 1° settembre 2024, con obbligo di adempimento dal 1° gennaio 2025.
+- BETA ESEMPIO S.P.A. ha già sviluppato l'aggiornamento a v2.0.0 (versione 1.2.1).
+
+Verifica: ADEMPIMENTO — non vi è inadempimento, poiché la versione v2.0.0 non era obbligatoria al momento della consegna.
+
+d) Tempi di elaborazione
+Ho eseguito test di carico su 10.000 righe contabili con 50 utenti simultanei:
+- Tempo medio di elaborazione: 2,8 secondi (vs. massimo previsto: 5,0 secondi)
+- Tempo massimo registrato: 4,1 secondi (vs. massimo previsto: 5,0 secondi)
+- Soglia di errore (timeout): 10 secondi (mai raggiunta)
+
+Verifica: ADEMPIMENTO — i tempi sono entro i limiti contrattuali.
+
+MODULO GESTIONE MAGAZZINO (FASE 2)
+
+Il modulo non era ancora in sviluppo al momento della perizia.
+Tuttavia, dalla cronologia del repository Git, verifico che:
+- Il branch "fase2-magazzino" è stato creato il 1° luglio 2024 (non il 1° marzo 2024 come dichiarato da ALFA ESEMPIO S.R.L.).
+- La creazione del branch era subordinata alla validazione della fase 1.
+- La validazione finale non è avvenuta per le contestazioni di ALFA ESEMPIO S.R.L. del marzo 2024.
+
+CONCLUSIONI
+
+Alla luce delle verifiche efectuate, il sottoscritto CTP ritiene che:
+
+1. Il modulo contabilità presenta un VIZIO MINORE non implementato: l'aggiornamento automatico delle aliquote IVA (art. 3.2.a). Tale vizio è sanabile con aggiornamento software e non compromette la funzionalità complessiva del sistema.
+
+2. Il modulo contabilità è pienamente conforme per quanto riguarda integrazione bancaria, FatturaPA e tempi di elaborazione.
+
+3. La fase 2 (gestione magazzino) non era ancora in corso di sviluppo per responsabilità di ALFA ESEMPIO S.R.L. che non ha effettuato la validazione finale della fase 1.
+
+4. Il software è utilizzabile per l'85-90% delle funzionalità aziendali richieste.
+
+5. La risoluzione del contratto (art. 1453 c.c.) sarebbe sproporzionata rispetto al vizio rilevato, alla luce dell'art. 1454 c.c. (rimedi proporzionali all'inadempimento).
+
+Milano, 15 maggio 2024
+
+Ing. Calpurnio
+Consulente Tecnico di Parte
+Albo degli Ingegneri di Milano, n. 00000
+
+F.to Ing. Calpurnio

@@ -1,0 +1,83 @@
+ATTO DI CITAZIONE
+
+TRIBUNALE CIVILE DI MILANO
+
+Sezione I, Giudice Dott.ssa Calpurnia
+
+Ricorso in Camera di Consiglio ai sensi degli artt. 700-702 c.p.c.
+
+OGGETTO: MESSA IN MORA — INADMPLEMENTO CONTRATTUALE — RISOLUZIONE PER INADMPLEMENTO — DANNI
+
+TRA:
+
+ALFA ESEMPIO S.R.L., con sede legale in Milano (MI), Via Esempio 1, P.IVA 00000000000, in persona del legale rappresentante prof. Tizio, di seguito "RICORRENTE";
+
+CONTRO:
+
+BETA ESEMPIO S.P.A., con sede legale in Milano (MI), Via Esempio 2, P.IVA 00000000000, in persona dell'amministratore delegato Ing. Caio, di seguito "ATTORNEA";
+
+PREMESSO CHE
+
+1. In data 15 gennaio 2023 le parti hanno stipulato un contratto di fornitura software (il "Contratto"), registrato presso il Notaio Avv. Numerio il 20 gennaio 2023, rep. n. 0000/2023.
+
+2. Il Contratto prevede che BETA ESEMPIO S.P.A. sviluppi e consegner un sistema di gestione aziendale (ERP) personalizzato per ALFA ESEMPIO S.R.L., con un valore complessivo di € 250.000,00 (duecentocinquantamila/00), da corrispondersi secondo le seguenti modalità:
+   a) 30% all'atto della stipula (€ 75.000,00)
+   b) 40% alla consegna del prototipo funzionale (€ 100.000,00)
+   c) 30% alla consegna finale e messa in produzione (€ 75.000,00)
+
+3. ALFA ESEMPIO S.R.L. ha regolarmente corrisposto la prima rata (€ 75.000,00) in data 25 gennaio 2023 e la seconda rata (€ 100.000,00) in data 15 settembre 2023, per un totale di € 175.000,00.
+
+4. BETA ESEMPIO S.P.A. ha consegnato un prototipo funzionale in data 20 settembre 2023, che è stato tuttavia riconosciuto come parzialmente inadempiute rispetto alle specifiche contrattuali (si veda l'Allegato A — "Specifiche Tecniche Contrattuali").
+
+5. Nello specifico, il modulo di contabilità fornito presenta i seguenti vizi:
+   a) Non integra il calcolo automatico dell'IVA secondo le normative vigenti (art. 54 DPR 633/1972)
+   b) Non è compatibile con il sistema bancario di Banca Esempio (specificato art. 3.2 del Contratto)
+   c) Non prevede la generazione di fatturazione elettronica secondo lo standard FatturaPA (D.Lgs. 50/2017)
+   d) I tempi di elaborazione superano di 300% i tempi massimi previsti contrattualmente (art. 5.1)
+
+6. Il modulo di gestione magazzino, previsto per la fase 2, non è stato ancora consegnato nonostante la scadenza contrattuale del 1° marzo 2024.
+
+7. Con lettera PEC del 15 marzo 2024 (prot. n. 2024/0315-PEC) ALFA ESEMPIO S.R.L. ha formalmnte messo in mora BETA ESEMPIO S.P.A., dando termine al 30 aprile 2024 per la rimozione dei vizi.
+
+8. Alla scadenza del termine, BETA ESEMPIO S.P.A. non ha provveduto alla rimozione dei vizi né ha offerto soluzioni equivalenti.
+
+Tutto ciò premesso, SI RICORRE
+
+ai fini di ottenere:
+
+A) La dichiarazione giudiziale di risoluzione del Contratto stipulato in data 15 gennaio 2023 tra ALFA ESEMPIO S.R.L. e BETA ESEMPIO S.P.A., ex art. 1453 c.c.;
+
+B) Il risarcimento del danno patrimoniale, quantificato in € 175.000,00, per la restituzione delle somme corrisposte e non giustificate dalla prestazione contrattuale;
+
+C) Il risarcimento del danno emergente, quantificato provvisoriamente in € 50.000,00, per i costi sostenuti per la migrazione parziale a soluzione alternativa e per la perdita di fatturazione (fatturato stimato non realizzato);
+
+D) Il risarcimento del danno interestiziale, ex art. 1224 c.c., sulle somme dovute a titolo di restituzione, dalla data del pagamento alla data del pieno soddisfo;
+
+E) Le spese di lite.
+
+SI CHIEDONO
+
+1. La citazione di BETA ESEMPIO S.P.A. a comparire nella prossima udienza Civile del Tribunale di Milano.
+
+2. La nomina di un CTU per la verifica tecnica dello stato di conformità del software consegnato rispetto alle specifiche contrattuali.
+
+3. L'applicazione di provvedimenti cautelari in termini di sequestro conservativo dei beni BETA ESEMPIO S.P.A., ai sensi degli artt. 669-ter e seguenti c.p.c.
+
+4. Qualora di miglior dritto.
+
+Milano, 25 marzo 2024
+
+Avv. Sempronia
+Dott.ssa Mevia
+Studio Legale Esempio Uno
+Via Esempio 3, Milano
+PEC: studio.uno@pec.example
+
+F.to Avv. Sempronia
+
+Allegati:
+A - Specifiche Tecniche Contrattuali (art. 2-6 del Contratto)
+B - Copia del Contratto di fornitura
+C - Ricevute bonifici € 175.000,00
+D - PEC messa in mora del 15 marzo 2024
+E - Relazione tecnica paritaria sul software non conforme

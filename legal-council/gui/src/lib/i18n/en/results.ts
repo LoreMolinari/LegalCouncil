@@ -1,0 +1,37 @@
+export default {
+  results: {
+    notReady: 'Results appear here when the run has finished.',
+    noRun: 'Select a run in the Simulation tab first.',
+    simulatedBadge: 'Simulated',
+    simulatedNotice:
+      'Every outcome below is a simulation. It is not a court decision and has no legal effect.',
+    hidden_one: '{{count}} outcome was not labelled as simulated and is not shown.',
+    hidden_other: '{{count}} outcomes were not labelled as simulated and are not shown.',
+    outcomes: 'Simulated outcomes',
+    noOutcomes: 'No outcomes were produced for this run.',
+    outcome: {
+      favourable: 'Favourable',
+      partial: 'Partial',
+      unfavourable: 'Unfavourable',
+      not_applicable: 'Not applicable',
+    },
+    fields: {
+      fatti: 'Facts',
+      diritto: 'Law',
+      motivazione: 'Reasoning',
+      dispositivo: 'Operative part',
+      penal_part: 'Criminal part',
+    },
+    spend: 'Estimated spend (USD)',
+    transcriptCount: 'Transcript entries',
+    transcript: 'Transcript',
+    page: 'Page {{page}} of {{pages}}',
+    previous: 'Previous page',
+    next: 'Next page',
+    export: 'Export',
+    exportMd: 'Markdown (.md)',
+    exportJson: 'JSON (.json)',
+    exportTxt: 'Text (.txt)',
+    exported: 'Export downloaded.',
+  },
+};

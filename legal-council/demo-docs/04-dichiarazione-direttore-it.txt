@@ -1,0 +1,55 @@
+DICHIARAZIONE TESTIMONIALE
+
+TRIBUNALE CIVILE DI MILANO
+
+Sezione I, Giudice Dott.ssa Calpurnia
+
+R.G. n. 0000/2024
+
+ALFA ESEMPIO S.R.L. c/ BETA ESEMPIO S.P.A.
+
+IO SOTTOSCRITTO
+
+Sig. Sempronio, nato a Roma il 12/03/1978, residente in Milano (MI), Via Esempio 5, Codice Fiscale XXXXXX00X00X000X, Dipendente di ALFA ESEMPIO S.R.L. in qualità di Direttore IT,
+
+DICHIARA
+
+sotto la responsabilità penale di cui agli artt. 495 e seguenti c.p., di dichiarare quanto segue:
+
+1. Sono il Direttore IT di ALFA ESEMPIO S.R.L. dal 1° settembre 2021 e mi occupo della selezione, valutazione e integrazione di sistemi software aziendali.
+
+2. In qualità di responsabile IT, ho seguito personalmente il progetto di implementazione del sistema ERP sviluppato da BETA ESEMPIO S.P.A., fin dalla fase di selezione del fornitore.
+
+3. In data 20 settembre 2023, ho partecipato alla riunione di presentazione del prototipo della fase 1 con il team di BETA ESEMPIO S.P.A. (Ing. Publio, Sig.ra Lucilla, Sig. Aulo).
+
+4. In quella riunione:
+   a) Il team di BETA ESEMPIO S.P.A. ha presentato il modulo contabilità con le funzionalità base (gestione partite, contabilità generale, reporting).
+   b) Sono stati evidenziati limiti nell'integrazione bancaria e nella fatturaPA.
+   c) Il responsabile commerciale di BETA ESEMPIO S.P.A. (Sig. Caio) ha dichiarato verbalmente che "le integrazioni bancarie e FatturaPA saranno completate entro 30 giorni dalla accettazione del prototipo".
+   d) Abbiamo firmato un verbale di "accettazione provvisoria" con riserva, nel quale si specificava che il software era accettato "in attesa del completamento delle integrazioni bancarie e FatturaPA".
+
+5. In data 15 novembre 2023, ho ricevuto email da BETA ESEMPIO S.P.A. (mittente: sviluppo@beta.example) con oggetto "Aggiornamento integrazioni — Stato avanzamento". L'email riportava che:
+   a) L'integrazione bancaria era "in corso di testing con Banca Esempio".
+   b) Lo standard FatturaPA v2.0.0 era "in fase di sviluppo".
+   c) Il termine per il completamento era stato prorogato al 15 dicembre 2023.
+
+6. In data 20 dicembre 2023, ho ricevuto email da BETA ESEMPIO S.P.A. con oggetto "Posticipo integrazioni — Richiesta integrazione contrattuale". BETA ESEMPIO S.P.A. richiedeva:
+   a) Un'integrazione contrattuale di € 25.000,00 per le integrazioni bancarie e FatturaPA.
+   b) Una proroga di 60 giorni per la consegna delle integrazioni.
+   c) Motivazione: "carenza di risorse umane dovuta a cambiamenti nel team di sviluppo".
+
+7. Ho respinto tale richiesta in data 22 dicembre 2023, poiché:
+   a) Il Contratto prevedeva le integrazioni come parte del prezzo globale (€ 250.000,00).
+   b) Il Contratto non prevedeva clausole di variazione unilaterale.
+
+8. In data 10 gennaio 2024, il Sig. Caio (Amministratore Delegato di BETA ESEMPIO S.P.A.) ha contattato telefonicamente la Sig.ra Tizia (Amministratore Unico di ALFA ESEMPIO S.R.L.), come registrato dal nostro centralino (registro chiamate n. 2024/0010). Nella chiamata, il Sig. Caio avrebbe dichiarato: "Il progetto è già stato realizzato con successo da altri clienti. Le integrazioni bancarie e FatturaPA sono solo questioni di configurazione, non di sviluppo. Il prezzo non può essere aumentato. Se non volete, potete fare un altro software."
+
+9. Il modulo gestione magazzino (fase 2) non era stato ancora sviluppato. Ho verificato dal repository Git del progetto che il branch "fase2-magazzino" è stato creato solo il 1° luglio 2024, dopo oltre 18 mesi dalla stipula del Contratto.
+
+10. Nel periodo gennaio-marzo 2024, il sistema ha funzionato con le limitazioni descritte. Ho dovuto implementare soluzioni manuali temporanee per la fatturazione elettronica, utilizzando software esterni non integrati, con conseguenti costi aggiuntivi per il nostro personale (circa 40 ore/mese di lavoro manuale supplementare).
+
+11. Dalla messa in mora del 15 marzo 2024, non ho ricevuto alcuna risposta da BETA ESEMPIO S.P.A. se non la proposta del 22 marzo 2024, che richiedeva un ulteriore pagamento di € 25.000,00.
+
+Milano, 20 maggio 2024
+
+F.to Sig. Sempronio

@@ -1,0 +1,38 @@
+export default {
+  caseDetail: {
+    rename: {
+      label: 'Case name',
+      hint: 'Shown in lists and headings. Leave empty to show the case id instead.',
+      edit: 'Rename',
+      save: 'Save name',
+      clear: 'Remove name',
+      saved: 'Case name saved.',
+    },
+    delete: {
+      button: 'Delete case',
+      title: 'Delete this case?',
+      body: 'This permanently removes the case and everything stored for it. This cannot be undone.',
+      willRemove: 'The following will be removed:',
+      documents: 'Uploaded documents ({{count}}), including their copies on this computer',
+      dossier: 'The dossier text',
+      insights: 'The generated analysis, if any',
+      runs: 'Simulation runs ({{count}}), with their transcripts and results',
+      confirm: 'Delete case',
+      deleted: 'Case deleted.',
+      blockedRun: 'A simulation of this case is running. Stop it first, then delete the case.',
+    },
+    notFound: 'This case was not found on the local server.',
+    backToCases: 'Back to cases',
+    loadFailed: 'The case could not be loaded.',
+    tabsLabel: 'Case sections',
+    tabs: {
+      documents: 'Documents',
+      dossier: 'Dossier',
+      simulation: 'Simulation',
+      results: 'Results',
+      comparison: 'Comparison',
+      insights: 'Analysis',
+      courtroom: 'Courtroom',
+    },
+  },
+};

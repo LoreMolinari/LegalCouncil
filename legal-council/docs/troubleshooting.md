@@ -1,0 +1,52 @@
+# Troubleshooting
+
+In messages, `lc` means `node dist/cli/index.js`, run from `legal-council/`.
+
+## Installation
+
+| Problem | Solution |
+| --- | --- |
+| `npm` stops with `EBADENGINE` | Use Node.js 22.13 or later, or 24, and npm 11.16.0 or later. Run `nvm use` in `legal-council/`, then `npm install -g npm@11`. Node.js 25 and later are not supported |
+| `keytar` does not build on Linux | Install the `libsecret` development package (`libsecret-1-dev` on Debian and Ubuntu), then install again |
+| An error contains `NODE_MODULE_VERSION` | The database module was built for another Node.js version. Select the version from `.nvmrc` and run `npm ci` again |
+| `GUI build not available` | Run `npm run build:gui`, or `npm run setup:all` from the repository root |
+
+## Connection
+
+| Problem | Solution |
+| --- | --- |
+| The page is not connected, or asks for a token | Open the latest link printed in the terminal. Each server start creates a new link. Do not paste the token from `api-token` into the browser |
+| `EADDRINUSE` when the server starts | Another program, or another Legal Council server, uses the port. Stop it, or use `serve --port <port>` |
+| `Cannot reach the server` from `room` | Start `serve` in another terminal. If it uses another port, add `--api 127.0.0.1:<port>` |
+
+## Documents and dossier
+
+| Problem | Solution |
+| --- | --- |
+| `The document has no extractable text` | The file is blank or a scanned PDF. Run text recognition with another tool, then upload the result |
+| `The dossier is finalized` | Select **Reopen dossier** in the web interface before you change the text or the documents. The CLI has no reopen command |
+| A side is refused at upload | Civil cases accept `attore`, `convenuto`, and `sistema`. Criminal cases accept `difesa`, `pm`, `parte_civile`, and `sistema` |
+
+## Provider and keys
+
+| Problem | Solution |
+| --- | --- |
+| `No model is selected` | Set a default model in Settings, or run `config set default_model <model>` |
+| `No ... key is configured` | Run `keys set <provider>`, or set the provider's environment variable |
+| The OS keychain is unavailable | Unlock the keychain and try again, or use the environment variable for this session |
+| `LiteLLM is selected but no proxy URL is set` | Set the proxy URL in Settings, or run `config set litellm_base_url <url>` |
+| A setting cannot be edited in the page | An environment variable controls it. Remove the variable and restart the server |
+
+## Runs and cost
+
+| Problem | Solution |
+| --- | --- |
+| `cost_cap_usd must be at least ...` | The cap is lower than what one call can reserve. Use the suggested cap, or a cheaper model |
+| The run would exceed the global budget | Wait for running simulations to finish, lower the cap, or raise `global_budget_usd` |
+| `only pending runs can be launched` | A run starts once. Create a new run |
+| A run ended with an error or was interrupted | Read what it recorded in Results, then create a new run. Runs cannot be resumed |
+| A run stays `running` after a crash, or a case cannot be deleted | The app stopped during the run, or a provider call ended in an uncertain state. The run's budget stays reserved on purpose, because the provider may have charged for the call. No command releases it. Raise `global_budget_usd` to make room for new runs. A case with such a run [cannot be deleted](privacy.md#delete-a-case) |
+
+## Report a problem
+
+Open an issue with the version (`node dist/cli/index.js version`), your operating system, the Node.js version, and the steps. Use the demo cases, never real documents or keys. Report security problems privately, as the [security policy](../../SECURITY.md) describes.

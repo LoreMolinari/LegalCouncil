@@ -1,0 +1,101 @@
+ATTACCO PUBBLICO — PUBBLICO MINISTERO
+
+TRIBUNALE PENALE DI MILANO
+
+Sezione III, Giudice Dott. Gaio
+
+PROCEDIMENTO PENALE
+
+A.R. n. 00000/2024 R.G.N.R.
+
+RICHIESTA DI CONDENNA PER:
+
+FRADE FINANZIARIA AGGRAVATA (art. 640-bis c.p., comma 3, lett. a) e b)
+
+TRA:
+
+PUBBLICO MINISTERO presso il Tribunale di Milano, Dott. Settimio, Procuratore della Repubblica, di seguito "PM" o "PUBBLICO MINISTERO";
+
+CONTRO:
+
+Sig. Stico, nato a Roma il 25/06/1980, residente in Milano (MI), Via Esempio 6, Codice Fiscale XXXXXX00X00X000X, imputato nel procedimento, di seguito "STICO" o "IMPUTATO";
+
+PREMESSO IN FATTO
+
+1. Il giorno 10 marzo 2024, alle ore 14:30, un dipendente della società GAMMA ESEMPIO S.R.L. (sig. Decimo, contabile), effettuando il riconciliazione bancaria mensile, ha riscontrato delle irregolarità nei pagamenti effettuati verso il fornitore "DELTA ESEMPIO S.R.L." (P.IVA 00000000000).
+
+2. L'analisi contabile ha evidenziato che:
+   a) Nel periodo gennaio-luglio 2023, DELTA ESEMPIO S.R.L. ha fatturato per € 185.000,00 per servizi IT non effettivamente forniti.
+   b) I bonifici sono stati effettuati su un conto bancario estero (Banca Estera Esempio, Lussemburgo, IBAN LU00XXXXXXXXXXXXXXXX).
+   c) DELTA ESEMPIO S.R.L. risultava come società a responsabilità limitata con sede legale in Via Esempio 7, Milano, ma senza effettiva attività produttiva.
+
+3. Le indagini svolte dalla Guardia di Finanza di Milano (sottoscrizione G.F. Quinto, n. mat. 00000) hanno accertato che:
+   a) DELTA ESEMPIO S.R.L. è stata costituita il 1° dicembre 2022 dal sig. Stico (in qualità di amministratore unico) e dal sig. Nevio (in qualità di socio di minoranza, 5% delle quote).
+   b) Il capitale sociale di € 10.000,00 è stato versato il 1° dicembre 2022 e prelevato integralmente il 3 dicembre 2022 (come da estratto conto bancario allegato).
+   c) DELTA ESEMPIO S.R.L. non dispone di locali operativi, personale dipendente né attrezzature.
+   d) L'indirizzo di Via Esempio 7 risulta essere un indirizzo di comodo presso uno studio commerciale (Studio Associato Esempio, al quale il sig. Stico risulta collegato per altra società).
+
+4. Il sig. Stico, nel periodo gennaio-luglio 2023, era in qualità di Direttore IT di GAMMA ESEMPIO S.R.L., con potere di firma sui bonifici superiori a € 10.000,00 (come da delega aziendale n. 2023/001, allegata).
+
+5. Le fatture emesse da DELTA ESEMPIO S.R.L. presentavano le seguenti caratteristiche sospette:
+   a) Nessuna fattura era accompagnata da verbale di collaudo o relazione tecnica.
+   b) Le voci fatturate ("consulenza IT", "sviluppo software personalizzato", "manutenzione infrastrutturale") erano generiche e non specificavano le prestazioni effettivamente rese.
+   c) I tempi di fatturazione erano irregolari: 3 fatture nello stesso mese (maggio 2023), per un totale di € 95.000,00.
+
+6. Il sig. Stico è stato sentito in qualità di testimone il 15 febbraio 2024, nel corso delle indagini preliminari. Durante l'audizione, il sig. Stico ha dichiarato:
+   a) Di aver consigliato DELTA ESEMPIO S.R.L. come fornitore "perché era un'azienda seria e affidabile".
+   b) Di non aver verificato personalmente la sussistenza delle attività di DELTA ESEMPIO S.R.L.
+   c) Di aver firmato i bonifici "perché erano stati approvati dal Direttore Amministrativo e dall'Amministratore Unico".
+
+7. Le indagini hanno altresì accertato che:
+   a) Il sig. Stico possiede direttamente il 95% delle quote di DELTA ESEMPIO S.R.L. (il restante 5% è intestato al sig. Nevio, testimone a carico del PM).
+   b) Il sig. Stico ha trasferito fondi dal conto DELTA ESEMPIO S.R.L. al proprio conto personale (Banca Esempio, IBAN IT00X0000000000XXXXXXXXXXXX) per un totale di € 142.000,00 nel periodo febbraio-settembre 2023.
+   c) Di tali trasferimenti, € 43.000,00 sono stati utilizzati per l'acquisto di un appartamento in Via Esempio 8, Milano (rogito del 15 settembre 2023, registro notarile n. 0000/2023).
+
+8. Il sig. Stico ha ricevuto la notizia di reato in data 20 febbraio 2024, ai sensi dell'art. 600 c.p.p.
+
+9. Il sig. Stico è stato sottoposto a misure cautelari personali:
+   a) Obbligo di presentazione giornalmente al Comando di Polizia Locale (sostituito in data 10 aprile 2024 con obbligo di domicilio nel Comune di Milano).
+   b) Divieto di espatrio dal territorio italiano.
+
+IN DIRITTO
+
+Il fatto configura i seguenti elementi:
+
+1. **Dolo**: il sig. Stico, nella qualità di Direttore IT di GAMMA ESEMPIO S.R.L., ha intenzionalmente creato un'azienda fittizia (DELTA ESEMPIO S.R.L.) per indurre GAMMA ESEMPIO S.R.L. in errore e procurarsi ingiusto profitto a danno della stessa.
+
+2. **Inganno**: le fatture false hanno creato l'apparenza di prestazioni effettivamente rese, ingannando i revisori contabili e i responsabili dell'approvazione dei pagamenti.
+
+3. **Patrimonio**: l'ammontare della frode è di € 185.000,00, superando la soglia di aggravamento di € 5.000,00 prevista dall'art. 640-bis c.p., comma 3.
+
+4. **Aggravanti**:
+   a) Il reato è stato commesso dal dirigente dell'azienda danneggiata (art. 640-bis c.p., comma 3, lett. a)).
+   b) Il reato è stato commesso con abuso della qualità di Direttore IT (art. 640-bis c.p., comma 3, lett. b)).
+
+P.Q.M.
+
+SI CHIEDE ALLA C.S.
+
+di dichiarare il sig. Stico colpevole del reato di frode in compensazione aggravata (art. 640-bis c.p., comma 3, lett. a) e b)), con condanna:
+a) Alla pena di anni 4 e mesi 6 di reclusione;
+b) Alla multa di € 500,00;
+c) Al risarcimento del danno a GAMMA ESEMPIO S.R.L. per € 185.000,00;
+d) Alla confisca del prezzo del reato (€ 185.000,00) e dei beni acquirenti con lo stesso (appartamento in Via Esempio 8, Milano);
+e) Al pagamento delle spese di lite.
+
+Milano, 25 aprile 2024
+
+Dott. Settimio
+Procuratore della Repubblica
+
+F.to Dott. Settimio
+
+Allegati:
+A - Estratto conto bancario GAMMA ESEMPIO S.R.L. (gennaio-luglio 2023)
+B - Fatture DELTA ESEMPIO S.R.L. (8 fatture, € 185.000,00 totali)
+C - Registrazione DELTA ESEMPIO S.R.L. (CCIAA Milano)
+D - Estratti conto DELTA ESEMPIO S.R.L. e trasferimento fondi a Stico
+E - Rogito acquisto appartamento Via Esempio 8
+F - Verbale audizione Stico come testimone (15/02/2024)
+G - Relazione Guardia di Finanza (indagine su DELTA ESEMPIO S.R.L.)
+H - Dichiarazione di Nevio (socio DELTA ESEMPIO S.R.L.)

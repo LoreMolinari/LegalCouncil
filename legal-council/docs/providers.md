@@ -1,0 +1,41 @@
+# Configure an AI provider
+
+Use Settings in the GUI or `node dist/cli/index.js config` from `legal-council/`. Choose the provider and model before creating a run. Legal Council uses one model for every role in a run.
+
+| Provider | Settings and credentials |
+| --- | --- |
+| `mock` | Runs offline. No model or key is required. |
+| `openai` | Set `default_model` and supply `OPENAI_API_KEY` or a keychain key. |
+| `anthropic` | Set `default_model` and supply a workspace-scoped `ANTHROPIC_API_KEY` or keychain key. The client uses Anthropic's OpenAI-compatible endpoint and does not set a workspace header. |
+| `litellm` | Set `default_model` and `litellm_base_url`. Supply `LITELLM_API_KEY` or a keychain key if the proxy requires one. The proxy may send data to another provider. |
+
+For example, to select Anthropic and enter its key at a masked prompt:
+
+```bash
+node dist/cli/index.js config set default_provider anthropic
+node dist/cli/index.js config set default_model claude-sonnet-5-5
+node dist/cli/index.js keys set anthropic
+```
+
+Do not pass a raw key as a command argument. If the keychain is unavailable, supply the provider's environment variable for the session. Use `node dist/cli/index.js config show` to check the active settings.
+
+## Confirm disclosure for AI drafting
+
+The default dossier draft runs locally. Use `--ai` to review the provider and endpoint before sending extracted document text. The following command displays the destination and exits without drafting when you have not confirmed it:
+
+```bash
+node dist/cli/index.js cases draft-dossier "$case_id" --ai
+```
+
+After reviewing the destination, pass the values it displayed. This example confirms OpenAI:
+
+```bash
+node dist/cli/index.js cases draft-dossier "$case_id" --ai --confirm-provider-disclosure \
+  --expected-provider openai --expected-base-url https://api.openai.com/v1
+```
+
+Use the displayed proxy URL for LiteLLM. Use an empty URL for `mock`. If the destination changes, review and confirm it again. Drafting uses the configured model unless `LEGAL_COUNCIL_MODEL` overrides it. See [what text leaves your device](privacy.md#data-handling).
+
+## Review costs before launch
+
+Token counts and costs are estimates, not invoices. Review the displayed estimate and cap before launching. The cap limits what Legal Council authorizes using its cost accounting. Direct providers use frozen catalogue rates when available. LiteLLM estimates can differ from provider charges. The global budget limits the combined caps reserved by running simulations. See [API run setup](api-v1.md#runs) for pricing and confirmation fields.

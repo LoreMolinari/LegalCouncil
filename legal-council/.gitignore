@@ -1,0 +1,53 @@
+# ─── Build output ─────────────────────────────────────────────────────────────
+dist/
+# Declaration maps are always generated.
+*.d.ts.map
+# Stale declarations from old tsc runs that emitted next to tests and the vitest config.
+# Only these locations are ignored: hand-written .d.ts files (src/**, gui/src/vite-env.d.ts)
+# are source and must stay visible to git.
+/tests/**/*.d.ts
+/vitest.config.d.ts
+
+# ─── Dependencies ─────────────────────────────────────────────────────────────
+# No trailing slash: a node_modules symlink (as in a git worktree) must be ignored too.
+node_modules
+
+# ─── Environment ──────────────────────────────────────────────────────────────
+.env
+.env.local
+.env.*.local
+
+# ─── OS ───────────────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+.idea/
+.vscode/
+*.log
+
+# ─── Database ─────────────────────────────────────────────────────────────────
+*.db
+*.sqlite
+*.sqlite3
+legal-council.db
+
+# ─── GUI (React) ──────────────────────────────────────────────────────────────
+gui/node_modules
+gui/dist/
+gui/.next/
+
+# ─── Coverage ─────────────────────────────────────────────────────────────────
+coverage/
+*.lcov
+
+# ─── Temporary / scratch ──────────────────────────────────────────────────────
+tmp/
+temp/
+*.tmp
+
+# ─── Secrets & keys ───────────────────────────────────────────────────────────
+*.pem
+*.key
+*.p12

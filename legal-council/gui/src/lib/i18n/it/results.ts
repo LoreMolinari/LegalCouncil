@@ -1,0 +1,37 @@
+export default {
+  results: {
+    notReady: "I risultati compaiono quando l'esecuzione è terminata.",
+    noRun: "Seleziona prima un'esecuzione nella scheda Simulazione.",
+    simulatedBadge: 'Simulata',
+    simulatedNotice:
+      'Ogni esito qui sotto è una simulazione. Non è una decisione giudiziaria e non ha effetti legali.',
+    hidden_one: '{{count}} esito non etichettato come simulato non viene mostrato.',
+    hidden_other: '{{count}} esiti non etichettati come simulati non vengono mostrati.',
+    outcomes: 'Esiti simulati',
+    noOutcomes: 'Questa esecuzione non ha prodotto esiti.',
+    outcome: {
+      favourable: 'Favorevole',
+      partial: 'Parziale',
+      unfavourable: 'Sfavorevole',
+      not_applicable: 'Non applicabile',
+    },
+    fields: {
+      fatti: 'Fatti',
+      diritto: 'Diritto',
+      motivazione: 'Motivazione',
+      dispositivo: 'Dispositivo',
+      penal_part: 'Parte penale',
+    },
+    spend: 'Spesa stimata (USD)',
+    transcriptCount: 'Voci di trascrizione',
+    transcript: 'Trascrizione',
+    page: 'Pagina {{page}} di {{pages}}',
+    previous: 'Pagina precedente',
+    next: 'Pagina successiva',
+    export: 'Esporta',
+    exportMd: 'Markdown (.md)',
+    exportJson: 'JSON (.json)',
+    exportTxt: 'Testo (.txt)',
+    exported: 'Esportazione scaricata.',
+  },
+};

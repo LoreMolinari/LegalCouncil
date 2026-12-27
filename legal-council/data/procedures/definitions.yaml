@@ -1,0 +1,133 @@
+# Civil rito ordinario (post-Cartabia)
+---
+procedure:
+  id: civil_ordinary
+  type: civil
+  version: 2
+  label_it: Rito ordinario di cognizione (giudice monocratico)
+  applies_if: "proceeding_start_date >= 2023-02-28"
+  law_basis: "c.p.c. post-Cartabia"
+  legal_areas_hint:
+    - obbligazioni
+    - contratti
+    - responsabilita
+  roles:
+    - { id: attore, kind: party_counsel, selectable: true }
+    - { id: convenuto, kind: party_counsel, selectable: true }
+    - { id: giudice, kind: judge, selectable: false, note: "giudice monocratico" }
+  phases:
+    - { id: costituzione_attore, ref: "art. 165", medium: written, turns: [{ actor: attore, act: costituzione }] }
+    - { id: comparsa_risposta, ref: "artt. 166-167", medium: written, turns: [{ actor: convenuto, act: comparsa, note: "eccezioni, riconvenzionale" }] }
+    - { id: verifiche_preliminari, ref: "art. 171-bis", medium: ruling, turns: [{ actor: giudice, act: decreto }] }
+    - id: memorie_integrative
+      ref: "art. 171-ter"
+      medium: written
+      simultaneous: true
+      rounds:
+        - { t_minus_days: 40, content: "domande, eccezioni, modifiche" }
+        - { t_minus_days: 20, content: "repliche + istanze istruttorie" }
+        - { t_minus_days: 10, content: "repliche + prova contraria" }
+      compressed: "one combined round"
+      turns: [{ actor: [attore, convenuto], act: memoria, schema: Memoria }]
+    - id: prima_udienza
+      ref: "artt. 183, 185"
+      medium: oral
+      turns:
+        - { actor: [attore, convenuto], act: comparizione_personale_interrogatorio_libero }
+        - { actor: [attore, convenuto], act: tentativo_conciliazione }
+        - { actor: giudice, act: domande_chiarimento, when: judge_role == active }
+        - { actor: giudice, act: ordinanza_prove_e_calendario, schema: Ordinanza }
+    - id: istruttoria
+      ref: "art. 188 ss."
+      medium: oral
+      turns:
+        - { actor: [attore, convenuto], act: proposta_prove }
+        - { actor: [attore, convenuto], act: opposizione_ammissibilita_valutazione, when: evidence_contest }
+    - { id: precisazione_conclusioni, ref: "art. 189", medium: written, turns: [{ actor: [attore, convenuto], act: conclusioni }] }
+    - id: comparse_conclusionali
+      ref: "art. 189 c.1"
+      medium: written
+      turns:
+        - { actor: [attore, convenuto], act: comparsa_conclusionale }
+        - { actor: [attore, convenuto], act: replica }
+    - { id: decisione, ref: "artt. 281-quinquies", medium: ruling, turns: [{ actor: giudice, act: sentenza, schema: Sentenza_civile }] }
+  outcome:
+    raw: Sentenza_civile
+    presentation_sections:
+      - fatti
+      - diritto
+      - motivazione
+      - dispositivo
+    dispositivo:
+      - accoglimento
+      - accoglimento_parziale
+      - rigetto
+    normalized:
+      - favourable
+      - partial
+      - unfavourable
+
+---
+# Penal dibattimento
+procedure:
+  id: penal_dibattimento
+  type: penal
+  version: 2
+  label_it: Dibattimento penale di primo grado (giudice monocratico)
+  applies_if: "proceeding_start_date >= 2022-12-30"
+  law_basis: "c.p.p. libro VII"
+  legal_areas_hint:
+    - reati_contro_il_patrimonio
+    - reati_contro_la_persona
+  start_input: fascicolo
+  roles:
+    - { id: pubblico_ministero, kind: prosecutor, selectable: true }
+    - { id: difesa_imputato, kind: party_counsel, selectable: true }
+    - { id: difesa_parte_civile, kind: party_counsel, selectable: true, optional: true }
+    - { id: giudice, kind: judge, selectable: false }
+    - { id: imputato, kind: party, selectable: false, note: "ha l'ultima parola" }
+  phases:
+    - { id: costituzione_parti, ref: "art. 484", medium: oral, turns: [{ actor: giudice, act: accertamento_costituzione_parti }] }
+    - { id: apertura_lettura, ref: "art. 492", medium: oral, turns: [{ actor: giudice, act: apertura_e_lettura_imputazione }] }
+    - { id: questioni_preliminari, ref: "art. 491", medium: oral, turns: [{ actor: [pubblico_ministero, difesa_imputato], act: eccezione }, { actor: giudice, act: ordinanza }] }
+    - { id: ammissione_prove, ref: "artt. 495, 190", medium: ruling, turns: [{ actor: giudice, act: ordinanza_ammissione, schema: Ordinanza }] }
+    - id: istruttoria_dibattimentale
+      ref: "artt. 494-507"
+      medium: oral
+      turns:
+        - { actor: imputato, act: dichiarazioni_spontanee, optional: true }
+        - { actor: pubblico_ministero, act: esame_diretto }
+        - { actor: difesa_imputato, act: controesame }
+        - { actor: [pubblico_ministero, difesa_imputato], act: opposizione_ammissibilita_domande, when: evidence_contest }
+        - { actor: giudice, act: domande, when: judge_role == active }
+    - { id: chiusura_istruttoria, ref: "art. 524", medium: ruling, turns: [{ actor: giudice, act: dichiarazione_chiusura }] }
+    - id: discussione_finale
+      ref: "art. 523"
+      medium: oral
+      turns:
+        - { actor: pubblico_ministero, act: requisitoria }
+        - { actor: difesa_imputato, act: arringa }
+        - { actor: [pubblico_ministero, difesa_imputato], act: replica }
+        - { actor: imputato, act: ultima_parola }
+    - { id: camera_di_consiglio, ref: "artt. 525-527", medium: ruling, visible_in_transcript: false, turns: [{ actor: giudice, act: deliberazione }] }
+    - { id: lettura_dispositivo, ref: "art. 545", medium: ruling, turns: [{ actor: giudice, act: sentenza, schema: Sentenza_penale }] }
+  outcome:
+    raw: Sentenza_penale
+    dispositivo:
+      condanna:
+        - pena
+        - pena_sostitutiva
+        - sospensione_condizionale
+      assoluzione:
+        - formule_530_c1
+        - insufficienza_530_c2
+    normalized:
+      penal_part:
+        - favourable
+        - partial
+        - unfavourable
+      civil_part:
+        - favourable
+        - partial
+        - unfavourable
+        - not_applicable

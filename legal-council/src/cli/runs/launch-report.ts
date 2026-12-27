@@ -1,0 +1,163 @@
+/** Output of `runs launch`: the confirmation block, the streamed events and the final report. */
+
+import type Database from 'better-sqlite3';
+import { startLaunch } from '../../services/run-launch.js';
+import * as runReads from '../../services/run-reads.js';
+import { LaunchRegistry } from '../../services/launch-registry.js';
+import { readConfig } from '../../services/settings.js';
+import type { CostEvent } from '../../types/engine.js';
+import { needsDisclaimerShow, showDisclaimer, markDisclaimerShown } from '../disclaimer.js';
+import { emitEvent, printLines, type OutputMode } from '../output.js';
+import { escapeControl, formatCostEstimate } from '../format.js';
+import { formatCurrency } from '../utils.js';
+
+export interface RunLaunchOptions {
+  cap?: string;
+  yes?: boolean;
+  ndjson?: boolean;
+}
+
+/** Forward engine progress events as `phase_start`, `turn_start`, … events. */
+type StartOptions = NonNullable<Parameters<typeof startLaunch>[2]>;
+
+function progressForwarder(mode: OutputMode): NonNullable<StartOptions['onProgress']> {
+  return (event) =>
+    emitEvent(
+      mode,
+      event.type,
+      {
+        type: event.type,
+        run_id: event.run_id,
+        phase_id: event.phase_id,
+        turn_act: event.turn_act,
+        current_spend: event.current_spend,
+        cap: event.cap,
+      },
+      true,
+    );
+}
+
+/** Forward cost events as `cost_event`. */
+function costForwarder(mode: OutputMode): (event: CostEvent) => void {
+  return (event) =>
+    emitEvent(
+      mode,
+      'cost_event',
+      {
+        timestamp: event.timestamp,
+        provider: event.provider,
+        model: event.model,
+        cost_usd: event.cost_usd,
+        input_tokens: event.input_tokens,
+        output_tokens: event.output_tokens,
+        total_tokens: event.total_tokens,
+      },
+      true,
+    );
+}
+
+/** The cost block and warning shown before a launch that is not pre-confirmed with `--yes`. */
+function confirmationLines(run: { cost_estimate_usd: number }, cap: number): string[] {
+  return [
+    formatCostEstimate(run.cost_estimate_usd, cap, []),
+    `\nWARNING: Estimated cost ${formatCurrency(run.cost_estimate_usd)}. Hard cap: ${formatCurrency(cap)}.`,
+    'Press Ctrl+C to stop.',
+  ];
+}
+
+/** The report line for one outcome. The ruling is model output, so it is escaped before the cut. */
+export function outcomeLine(sentenza: {
+  id: string;
+  normalized_outcome: string;
+  dispositivo: string;
+}): string {
+  const dispositivo = escapeControl(sentenza.dispositivo).slice(0, 200);
+  return `  ${sentenza.id}: ${sentenza.normalized_outcome} — ${dispositivo}`;
+}
+
+/** The closing error line; provider errors can quote untrusted text. */
+export function launchErrorLine(message: string): string {
+  return `Error: ${escapeControl(message)}`;
+}
+
+/** One `sentenza` event and line per outcome of the run. */
+function reportOutcomes(mode: OutputMode, db: Database.Database, runId: string): void {
+  for (const sentenza of runReads.listOutcomes(db, runId)) {
+    emitEvent(
+      mode,
+      'sentenza',
+      {
+        run_id: sentenza.id,
+        procedure_id: sentenza.procedure_id,
+        fatti: sentenza.fatti,
+        diritto: sentenza.diritto,
+        motivazione: sentenza.motivazione,
+        dispositivo: sentenza.dispositivo,
+        normalized_outcome: sentenza.normalized_outcome,
+        labelled_simulata: true,
+        total_spend_usd: sentenza.total_spend_usd,
+      },
+      true,
+    );
+    printLines(mode, [outcomeLine(sentenza)]);
+  }
+}
+
+/** The launch flow of `runs launch`: confirmation, streamed events, outcomes and the closing line. */
+export async function launchRun(
+  db: Database.Database,
+  mode: OutputMode,
+  runId: string,
+  options: RunLaunchOptions,
+): Promise<void> {
+  // One registry per invocation: this process is the only launch owner the command knows about.
+  const registry = new LaunchRegistry();
+  const run = runReads.getRunView(db, runId, registry);
+  const cap = options.cap ? parseFloat(options.cap) : run.cost_cap_usd;
+
+  if (!options.yes) {
+    const provider = readConfig(db).default_provider.value;
+    if (needsDisclaimerShow(provider)) {
+      showDisclaimer(provider);
+      markDisclaimerShown(provider);
+    }
+    printLines(mode, confirmationLines(run, cap));
+  }
+
+  emitEvent(mode, 'run_started', {
+    run_id: runId,
+    case_id: run.case_id,
+    procedure_id: run.procedure_id,
+    cost_cap_usd: cap,
+  });
+
+  const handle = await startLaunch(db, runId, {
+    registry,
+    capUsd: cap,
+    onProgress: progressForwarder(mode),
+    onCost: costForwarder(mode),
+  });
+
+  // First Ctrl+C stops at the next turn boundary; a second one exits immediately.
+  process.once('SIGINT', () => {
+    printLines(mode, ['\nStopping after the current act…']);
+    handle.stop();
+  });
+
+  printLines(mode, [`\nLaunching run ${runId}…`]);
+  const outcome = await handle.done;
+  reportOutcomes(mode, db, runId);
+
+  printLines(mode, [
+    `\nRun ${runId} ${outcome.status}. Estimated total spend: ${formatCurrency(outcome.total_spend_usd)} (an estimate from the price table, not a provider charge)`,
+  ]);
+  if (outcome.error_message) console.error(launchErrorLine(outcome.error_message));
+
+  emitEvent(mode, 'run_completed', {
+    run_id: runId,
+    status: outcome.status,
+    total_runs: outcome.outcome_count,
+    total_spend_usd: outcome.total_spend_usd,
+  });
+  if (outcome.status === 'errored') process.exitCode = 1;
+}

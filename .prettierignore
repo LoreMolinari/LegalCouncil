@@ -1,0 +1,21 @@
+# Prettier ignore file for the whole repository.
+# The format/format:check scripts in legal-council/package.json pass this file
+# explicitly (prettier --ignore-path ../.prettierignore).
+
+# Dependencies and build output (including legal-council/dist and gui/dist).
+node_modules/
+dist/
+coverage/
+
+# Bundled YAML (procedures, corpus) is data, not code.
+data/
+
+# Gitignored generated test declaration files must not affect format:check.
+*.d.ts.map
+legal-council/tests/**/*.d.ts
+
+# Scratch notes and working documents.
+.scratch/
+
+# Markdown docs are not formatted by Prettier.
+*.md

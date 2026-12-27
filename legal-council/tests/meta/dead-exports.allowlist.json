@@ -1,0 +1,155 @@
+{
+  "note": "Known dead exports measured by tests/meta/exports.test.ts. Each entry is { file, symbol, reason }. This list may only shrink: when a symbol gains a reference, is renamed or is deleted, the meta-test fails until its entry is removed.",
+  "entries": [
+    {
+      "file": "src/services/errors.ts",
+      "symbol": "ServiceErrorCode",
+      "reason": "used by STATUS_FOR_SERVICE_CODE map; re-exported for consumers that need to type-check error codes"
+    },
+    {
+      "file": "src/core/procedures/types.ts",
+      "symbol": "ProcedureDefinitionWithMeta",
+      "reason": "re-exported only by the procedure/engine barrels; delete when unused"
+    },
+    {
+      "file": "src/core/procedures/validator.ts",
+      "symbol": "ValidationError",
+      "reason": "used only by the validator; un-export or delete"
+    },
+    {
+      "file": "src/core/procedures/validator.ts",
+      "symbol": "ValidationReport",
+      "reason": "used only by the validator; un-export or delete"
+    },
+    {
+      "file": "src/db/connection.ts",
+      "symbol": "DbOptions",
+      "reason": "unused options type; delete with the DB strategy cleanup"
+    },
+    {
+      "file": "src/db/migrations.ts",
+      "symbol": "listMigrations",
+      "reason": "re-exported only by the db/package barrels; delete with the migrations collapse"
+    },
+    {
+      "file": "src/db/migrations.ts",
+      "symbol": "MigrationResult",
+      "reason": "re-exported only by the db/package barrels; delete with the migrations collapse"
+    },
+    {
+      "file": "src/engine/chat-completion.ts",
+      "symbol": "ChatCompletionResult",
+      "reason": "no references; delete with the provider seam cleanup"
+    },
+    {
+      "file": "src/engine/providers/types.ts",
+      "symbol": "PricingProvenance",
+      "reason": "public catalog-entry type for source URLs and verification dates; used as a property type rather than referenced directly"
+    },
+    {
+      "file": "src/engine/providers/types.ts",
+      "symbol": "ModelTier",
+      "reason": "re-exported only by the engine barrel; un-export or delete when unused"
+    },
+    {
+      "file": "src/engine/turn-resolution.ts",
+      "symbol": "OpenAICompatibleOptions",
+      "reason": "re-exported only by the engine barrel; un-export or delete when unused"
+    },
+    {
+      "file": "src/services/run-reads.ts",
+      "symbol": "OutcomeView",
+      "reason": "read-model type used by listOutcomes and the run-view; kept for public API"
+    },
+    {
+      "file": "src/services/settings.ts",
+      "symbol": "ConfigEntry",
+      "reason": "unused settings type; delete with the one-settings projection"
+    },
+    {
+      "file": "src/services/settings.ts",
+      "symbol": "ConfigValues",
+      "reason": "unused settings type; delete with the one-settings projection"
+    },
+    {
+      "file": "src/types/domain.ts",
+      "symbol": "ACT_TYPES",
+      "reason": "domain vocabulary; referenced by engine types (ActType re-export in engine.ts)"
+    },
+    {
+      "file": "src/types/domain.ts",
+      "symbol": "CONFIDENCE_LEVELS",
+      "reason": "domain vocabulary; confidence type in db/types.ts"
+    },
+    {
+      "file": "src/types/domain.ts",
+      "symbol": "RUN_OUTCOME_LABELS",
+      "reason": "domain vocabulary; RunOutcomeLabel derived type"
+    },
+    {
+      "file": "src/types/domain.ts",
+      "symbol": "RUN_STATUSES",
+      "reason": "domain vocabulary; used as RunStatus derived type"
+    },
+    {
+      "file": "src/types/engine.ts",
+      "symbol": "AxisKind",
+      "reason": "no references; consolidate or delete with the engine type cleanup"
+    },
+    {
+      "file": "src/types/engine.ts",
+      "symbol": "Fidelity",
+      "reason": "used only inside src/types/engine.ts; un-export or fold into the domain module"
+    },
+    {
+      "file": "src/types/engine.ts",
+      "symbol": "JudgeRole",
+      "reason": "used only inside src/types/engine.ts; un-export or fold into the domain module"
+    },
+    {
+      "file": "src/types/engine.ts",
+      "symbol": "Length",
+      "reason": "used only inside src/types/engine.ts; un-export or fold into the domain module"
+    },
+    {
+      "file": "src/types/engine.ts",
+      "symbol": "Medium",
+      "reason": "used only inside src/types/engine.ts; un-export or fold into the domain module"
+    },
+    {
+      "file": "src/types/engine.ts",
+      "symbol": "OutcomeDef",
+      "reason": "used only inside src/types/engine.ts; un-export or fold into the domain module"
+    },
+    {
+      "file": "src/types/engine.ts",
+      "symbol": "ProfileMedium",
+      "reason": "used only inside src/types/engine.ts; un-export or fold into the domain module"
+    },
+    {
+      "file": "src/cli/room/follow.ts",
+      "symbol": "FollowOptions",
+      "reason": "options type for follow CLI command; exported for test reuse"
+    },
+    {
+      "file": "src/cli/room/http.ts",
+      "symbol": "CaseView",
+      "reason": "read model for room HTTP API; exported for consumers that need the shape"
+    },
+    {
+      "file": "src/cli/room/http.ts",
+      "symbol": "ProcedureEntry",
+      "reason": "read model for room procedure listing; exported for consumers that need the shape"
+    },
+    {
+      "file": "src/engine/chat-completion.ts",
+      "symbol": "BackoffInfo",
+      "reason": "public callback type for onBackoff; exported for consumers who want typed backoff events"
+    },
+    {
+      "file": "src/engine/chat-stream.ts",
+      "symbol": "StreamedResult",
+      "reason": "public return type of readStreamBody; exported for consumers who want to type stream handling"
+    }
+  ]
+}

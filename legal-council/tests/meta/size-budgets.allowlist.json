@@ -1,0 +1,120 @@
+{
+  "note": "Known size-budget offenders measured by scripts/check-budgets.mjs: files > 400 lines, functions > 60 lines (function span = signature line through closing-brace line). This list may only shrink: the check fails when an entry no longer offends, and when an allowlisted file/function grows past its recorded line count. New offenders always fail. Remove an entry when its code fits the limit. The ceilings are measured after formatting.",
+  "files": [
+    {
+      "file": "src/engine/run-orchestrator.ts",
+      "lines": 557,
+      "reason": "The coordinator still owns the shared budget and multi-run lifecycle; resume-only flow and sentenza projection have been extracted."
+    }
+  ],
+  "functions": [
+    {
+      "file": "gui/src/components/CrossRunComparison.tsx",
+      "function": "CrossRunComparison",
+      "lines": 100,
+      "reason": "split the component"
+    },
+    {
+      "file": "gui/src/components/EngineSettingsFields.tsx",
+      "function": "EngineSettingsFields",
+      "lines": 101,
+      "reason": "split the component"
+    },
+    {
+      "file": "gui/src/components/InsightsPanel.tsx",
+      "function": "InsightsPanel",
+      "lines": 102,
+      "reason": "split the component"
+    },
+    {
+      "file": "gui/src/components/ProviderKeys.tsx",
+      "function": "ProviderRow",
+      "lines": 125,
+      "reason": "split the component"
+    },
+    {
+      "file": "gui/src/hooks/useEngineSettings.ts",
+      "function": "useEngineSettings",
+      "lines": 75,
+      "reason": "one hook owns the settings read, draft and save"
+    },
+    {
+      "file": "gui/src/lib/api.ts",
+      "function": "createApiClient",
+      "lines": 177,
+      "reason": "wrappers are one line each; the remaining length is the send core (auth, query, timeout) and the wrapper list"
+    },
+    {
+      "file": "gui/src/pages/DashboardPage.tsx",
+      "function": "DashboardPage",
+      "lines": 128,
+      "reason": "split the component"
+    },
+    {
+      "file": "src/api/server.ts",
+      "function": "createApiServer",
+      "lines": 174,
+      "reason": "request logging, routing and shutdown live together"
+    },
+    {
+      "file": "src/api/server.ts",
+      "function": "handle",
+      "lines": 90,
+      "reason": "split the request handling steps"
+    },
+    {
+      "file": "src/cli/config.ts",
+      "function": "registerConfigCommands",
+      "lines": 90,
+      "reason": "split per command"
+    },
+    {
+      "file": "src/cli/corpus.ts",
+      "function": "registerCorpusCommands",
+      "lines": 234,
+      "reason": "split per command"
+    },
+    {
+      "file": "src/cli/insights.ts",
+      "function": "registerInsightsCommands",
+      "lines": 131,
+      "reason": "split per command"
+    },
+    {
+      "file": "src/cli/keys.ts",
+      "function": "registerKeysCommands",
+      "lines": 154,
+      "reason": "split per command"
+    },
+    {
+      "file": "src/core/extractor/orchestrator.ts",
+      "function": "buildExtractionPrompt",
+      "lines": 118,
+      "reason": "split the prompt sections"
+    },
+    {
+      "file": "src/engine/state-machine.ts",
+      "function": "advanceTurn",
+      "lines": 88,
+      "reason": "simplify the act-type states"
+    },
+    {
+      "file": "src/engine/turn-resolution.ts",
+      "function": "buildTurnPrompt",
+      "lines": 89,
+      "reason": "move the act length data into one table"
+    },
+    {
+      "file": "src/engine/turn-resolution.ts",
+      "function": "resolveTurn",
+      "lines": 76,
+      "reason": "simplify the tier and act-type rules"
+    },
+    {
+      "file": "gui/src/pages/CaseDetailPage.tsx",
+      "function": "CaseDetailPage",
+      "lines": 113,
+      "reason": "split the component"
+    }
+  ]
+}

@@ -1,0 +1,70 @@
+COMPARSA DI COSTITUZIONE E MEMORIA Difensiva
+
+TRIBUNALE PENALE DI MILANO
+
+Sezione III, Giudice Dott. Gaio
+
+R.G.N.R. n. 00000/2024
+
+PUBBLICO MINISTERO c/ STICO
+
+Con la presente, il sig. Stico, costituito nella presente udienza in persona del Dott. Ing. Ottavio (per procura speciale allegato), assistito e difeso dagli Avv. Sesto e Dott.ssa Settimia dello Studio Legale Esempio Tre, contro-richiama il Pubblico Ministero e presenta le seguenti difese:
+
+PREMESSO IN FATTO
+
+1. Il sig. Stico, in qualità di Direttore IT di GAMMA ESEMPIO S.R.L., ha suggerito DELTA ESEMPIO S.R.L. come potenziale fornitore di servizi IT. La scelta era legittima e basata su considerazioni di competenza tecnica e costo.
+
+2. DELTA ESEMPIO S.R.L. era un'azienda regolarmente registrata presso la CCIAA di Milano, con P.IVA attiva e iscrizione al Registro Imprese. Al momento della scelta, non vi erano elementi di sospetto circa la serietà dell'azienda.
+
+3. Le fatture emesse da DELTA ESEMPIO S.R.L. erano accompagnate da relazioni tecniche e verbali di collaudo, come di consueto per le prestazioni IT. Il sig. Stico ha firmato i bonifici solo dopo l'approvazione del Direttore Amministrativo e dell'Amministratore Unico di GAMMA ESEMPIO S.R.L., come previsto dalle deleghe aziendali.
+
+4. Il sig. Stico non aveva alcuna conoscenza della struttura societaria reale di DELTA ESEMPIO S.R.L., né della destinazione dei fondi trasferiti dal conto DELTA ESEMPIO S.R.L. al proprio conto personale.
+
+5. Le somme trasferite al conto personale del sig. Stico derivavano da:
+   a) Un prestito personale con DELTA ESEMPIO S.R.L. (contratto non registrato, ma effettivo)
+   b) Un compenso per consulenza IT esterna non fatturata (circa € 15.000,00)
+   c) Il rimborso di spese sostenute per conto di DELTA ESEMPIO S.R.L. (circa € 28.000,00)
+   TOTALE: circa € 58.000,00
+
+6. I restanti € 84.000,00 sono stati trasferiti da DELTA ESEMPIO S.R.L. ad altri soggetti (soci o fornitori), come da estratto conto bancario.
+
+IN DIRITTO
+
+Si eccepisce:
+
+1. **Mancanza del dolo specifico**: il sig. Stico non aveva l'intenzione di procurarsi un ingiusto profitto con artifizi o raggiri. La scelta del fornitore era legittima, e i bonifici erano stati regolarmente approvati.
+
+2. **Mancanza dell'elemento materiale**: le prestazioni IT sono state effettivamente rese. DELTA ESEMPIO S.R.L. ha effettivamente fornito consulenza IT, come documentato dalle relazioni tecniche e dai verbali di collaudo. Le fatture non sono "false" ma "non completamente dettagliate".
+
+3. **Mancanza del nesso di causalità**: il danno a GAMMA ESEMPIO S.R.L. non è causato dal sig. Stico, ma da eventuali irregolarità di DELTA ESEMPIO S.R.L., di cui il sig. Stico non aveva conoscenza.
+
+4. **Assenza di qualità di dirigente**: il sig. Stico, pur essendo Direttore IT, non aveva poteri decisionali in materia di approvazione dei pagamenti. I bonifici sono stati sempre approvati dal Direttore Amministrativo e dall'Amministratore Unico.
+
+5. **Prescrizione**: le pretese del Pubblico Ministero sono prescritte per la parte relativa ai fatti antecedenti il 25 marzo 2021 (tranne che per la parte aggravata).
+
+P.Q.M.
+
+SI RICHIEDE ALLA C.S.
+
+di assolvere il sig. Stico:
+a) Per non aver commesso il fatto (art. 530 c.p.p., comma 1, lett. a));
+b) In subordine, per non aver commesso il fatto (art. 530 c.p.p., comma 2);
+c) In ulteriore subordine, per sopravvenuta prescrizione (art. 161 c.p., comma 2).
+
+Milano, 15 maggio 2024
+
+Avv. Sesto
+Dott.ssa Settimia
+Studio Legale Esempio Tre
+Via Esempio 10, Milano
+PEC: studio.tre@pec.example
+
+F.to Avv. Sesto
+
+Allegati:
+A - Relazione tecnica su prestazioni IT DELTA ESEMPIO S.R.L.
+B - Verbali di collaudo delle prestazioni
+C - Delega di firma ai bonifici (Direttore Amministrativo e Amministratore Unico)
+D - Estratto conto DELTA ESEMPIO S.R.L. (trasferimenti a terzi)
+E - Dichiarazione del Sig. Tullio (responsabile contabilità GAMMA ESEMPIO S.R.L.)
+F - Dichiarazione di Decimo (contabile GAMMA ESEMPIO S.R.L.)
