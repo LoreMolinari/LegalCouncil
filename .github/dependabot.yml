@@ -10,7 +10,9 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
-    # Major versions of these are updated by hand:
+    # Only minor and patch versions arrive as pull requests. Major versions are
+    # updated by hand. Security updates are not affected by this rule.
+    # Known limits:
     # - @types/node follows the supported Node.js versions.
     # - TypeScript majors need code changes.
     # - The tests start vite-node by a file path that version 6 moved.
@@ -18,21 +20,12 @@ updates:
     #   22.22.2. Both wait until the oldest supported Node.js version goes up.
     # - eslint-plugin-react, used by the GUI, does not support ESLint 10.
     ignore:
-      - dependency-name: '@types/node'
-        update-types: ['version-update:semver-major']
-      - dependency-name: typescript
-        update-types: ['version-update:semver-major']
-      - dependency-name: vite-node
-        update-types: ['version-update:semver-major']
-      - dependency-name: better-sqlite3
-        update-types: ['version-update:semver-major']
-      - dependency-name: inquirer
-        update-types: ['version-update:semver-major']
-      - dependency-name: eslint
-        update-types: ['version-update:semver-major']
-      - dependency-name: '@eslint/js'
+      - dependency-name: '*'
         update-types: ['version-update:semver-major']
   - package-ecosystem: github-actions
     directory: /
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
