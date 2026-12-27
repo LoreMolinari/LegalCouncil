@@ -1,4 +1,4 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { prepareStrictV2Writer } from '../../dist/db/strict-v2-connection.js';
 import { LaunchRegistry } from '../../dist/services/launch-registry.js';
@@ -6,6 +6,7 @@ import {
   previewExperimentalMockResume,
   startExperimentalMockResume,
 } from '../../dist/services/strict-v2-resume-integration.js';
+import { writeReadyFile } from '../helpers/ready-file.js';
 
 const [path, startPath, readyPath, tokenPath, requestId] = process.argv.slice(2);
 const db = new Database(path, { timeout: 10000 });
@@ -14,7 +15,7 @@ try {
   const preview = previewExperimentalMockResume(db, 'root');
   if (!preview.eligible || preview.generation !== 2 || !preview.previewToken)
     throw new Error('Contender did not observe an eligible generation-two preview');
-  writeFileSync(readyPath, JSON.stringify({ pid: process.pid, token: preview.previewToken }));
+  writeReadyFile(readyPath, JSON.stringify({ pid: process.pid, token: preview.previewToken }));
   const deadline = Date.now() + 15000;
   while (!existsSync(startPath)) {
     if (Date.now() > deadline) throw new Error('Admission start barrier timed out');

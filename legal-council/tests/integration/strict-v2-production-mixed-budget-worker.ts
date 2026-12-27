@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { prepareStrictV2Writer } from '../../dist/db/strict-v2-connection.js';
 import { LaunchRegistry } from '../../dist/services/launch-registry.js';
@@ -7,6 +7,7 @@ import {
   bridgeStrictV2ConfiguredPrespawn,
   bridgeStrictV2MockPrespawn,
 } from '../../dist/services/strict-v2-prespawn-bridge.js';
+import { writeReadyFile } from '../helpers/ready-file.js';
 
 const [path, action, token, ready, release, requestId = 'production-mixed-budget'] =
   process.argv.slice(2);
@@ -24,7 +25,7 @@ async function waitForRelease() {
 
 try {
   if (action === 'race-launch' || action === 'race-resume') {
-    writeFileSync(ready, JSON.stringify({ status: 'waiting', pid: process.pid }));
+    writeReadyFile(ready, JSON.stringify({ status: 'waiting', pid: process.pid }));
     await waitForRelease();
     if (action === 'race-launch') {
       try {
@@ -53,7 +54,7 @@ try {
     }
   } else if (action === 'launch') {
     const handle = await startLaunch(db, 'other', { registry });
-    writeFileSync(ready, JSON.stringify({ status: 'started', pid: process.pid }));
+    writeReadyFile(ready, JSON.stringify({ status: 'started', pid: process.pid }));
     const result = await handle.done;
     process.stdout.write(JSON.stringify(result) + '\n');
   } else if (action === 'resume' || action === 'resume-hold' || action === 'configured-resume') {
@@ -73,7 +74,7 @@ try {
             framingTokens: 100,
           })
         : bridgeStrictV2MockPrespawn(db, registry, approval);
-    writeFileSync(ready, JSON.stringify({ result, pid: process.pid }));
+    writeReadyFile(ready, JSON.stringify({ result, pid: process.pid }));
     if (action === 'resume-hold') {
       const deadline = Date.now() + 20000;
       while (!existsSync(release)) {
@@ -90,7 +91,7 @@ try {
     } catch (error) {
       if (!(error instanceof Error) || !('code' in error) || error.code !== 'budget_exceeded')
         throw error;
-      writeFileSync(ready, JSON.stringify({ code: error.code, pid: process.pid }));
+      writeReadyFile(ready, JSON.stringify({ code: error.code, pid: process.pid }));
     }
     await waitForRelease();
   } else {

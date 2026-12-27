@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { existsSync, writeFileSync } from 'node:fs';
+import { existsSync, renameSync, writeFileSync } from 'node:fs';
 
 if (process.argv[1]?.endsWith('/strict-v2-supervised-child.js')) {
   const require = createRequire(import.meta.url);
@@ -12,7 +12,10 @@ if (process.argv[1]?.endsWith('/strict-v2-supervised-child.js')) {
     if (source === 'synchronous = FULL' && !installed.has(this)) {
       installed.add(this);
       this.function('test_production_dispatch_barrier', () => {
-        writeFileSync(process.env.LC_TEST_DISPATCH_READY, String(process.pid));
+        // Renamed into place so that the waiting test never reads a partial file.
+        const partial = `${process.env.LC_TEST_DISPATCH_READY}.partial`;
+        writeFileSync(partial, String(process.pid));
+        renameSync(partial, process.env.LC_TEST_DISPATCH_READY);
         while (!existsSync(process.env.LC_TEST_DISPATCH_RELEASE)) {
           Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
         }
