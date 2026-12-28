@@ -4,7 +4,8 @@
  *
  * The main part is the one `_rels/.rels` names, as Word reads it. An archive without `_rels/.rels`
  * is read from word/document.xml. A target that leaves the archive, matches no entry or matches
- * more than one is refused, so the text cannot differ from what a reader shows.
+ * more than one is refused, so the text cannot differ from what a reader shows. Part names are
+ * compared in any case, as package readers do, both for `_rels/.rels` and for the target.
  *
  * The central directory is read by hand so a hostile archive can be refused before anything is
  * inflated: more than `maxEntries` entries, or more than one entry for a part (a reader would
@@ -161,7 +162,7 @@ async function mainPartName(rels) {
 async function readDocumentXml(zip) {
   const entries = archiveEntries(zip);
   if (!entries) return undefined;
-  const relsEntry = onlyEntry(entries, RELATIONSHIPS_ENTRY, false);
+  const relsEntry = onlyEntry(entries, RELATIONSHIPS_ENTRY, true);
   if (!relsEntry) {
     const entry = onlyEntry(entries, DOCUMENT_ENTRY, false);
     return entry && readEntry(zip, entry);

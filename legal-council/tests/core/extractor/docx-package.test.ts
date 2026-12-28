@@ -63,6 +63,26 @@ describe('DOCX main document part', () => {
     expect(text).toBe('Contratto');
   });
 
+  it('finds _rels/.rels whatever the case of its name', async () => {
+    const text = await textOf({
+      '_Rels/.RELS': rels('word/real.xml'),
+      'word/document.xml': documentXml('Esca'),
+      'word/real.xml': documentXml('Contratto'),
+    });
+    expect(text).toBe('Contratto');
+  });
+
+  it('refuses the file when it has two relationship parts that differ only in case', async () => {
+    await expect(
+      parse({
+        '_rels/.rels': rels('word/document.xml'),
+        '_Rels/.rels': rels('word/real.xml'),
+        'word/document.xml': documentXml('Uno'),
+        'word/real.xml': documentXml('Due'),
+      }),
+    ).rejects.toThrow(/more than one _rels\/\.rels/);
+  });
+
   it('reads a main part with another name, as some writers produce', async () => {
     const text = await textOf({
       '_rels/.rels': rels('word/document2.xml'),
