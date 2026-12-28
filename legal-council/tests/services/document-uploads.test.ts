@@ -35,6 +35,7 @@ beforeAll(() => {
 afterAll(async () => {
   closeDb();
   await fs.rm(`${documentsDir()}/upload-race-case`, { recursive: true, force: true });
+  await fs.rm(`${documentsDir()}/upload-redact-case`, { recursive: true, force: true });
 });
 
 describe('unreadable uploads', () => {
@@ -54,6 +55,15 @@ describe('unreadable uploads', () => {
       side: 'attore',
       classification: 'claim',
     }).catch((err: unknown) => String(err));
+    const stored = uploadDocument(db, 'upload-redact-case', {
+      filename: 'b.txt',
+      data: Buffer.from('text'),
+      side: 'attore',
+      classification: 'claim',
+    });
+    await expect(readDocumentLocally(getDocumentById(db, stored.id)!)).rejects.toThrow(
+      'could not be read: bad text [redacted]',
+    );
     vi.restoreAllMocks();
     expect(failure).toContain('could not be read: bad text [redacted]');
     expect(failure).not.toContain('SecretTail');
