@@ -9,8 +9,8 @@
  * `_rels/.rels` and for the target.
  *
  * The central directory is read by hand so a hostile archive can be refused before anything is
- * inflated: more than `maxEntries` entries, or more than one entry for a part (a reader would
- * have to pick one). Inflation feeds the compressed bytes in small slices to fflate's streaming
+ * inflated: more than `maxEntries` entries, an entry name with a ".." segment, or more than one
+ * entry for a part (a reader would have to pick one). Inflation feeds the compressed bytes in small slices to fflate's streaming
  * Inflate, so each step produces a bounded amount of output, and stops as soon as the output
  * passes the declared size or `maxXmlBytes`. `_rels/.rels` gets the same limits as the main part.
  *
@@ -64,17 +64,25 @@ function archiveEntries(zip) {
     });
     at += 46 + nameLength + zip.readUInt16LE(at + 30) + zip.readUInt16LE(at + 32);
   }
+  // No valid part name has a ".." segment, and what it removes depends on when a reader decodes.
+  if (entries.some((entry) => decodedPath(entry.name).split('/').includes('..'))) {
+    throw new ZipRefusal('the archive has an entry name with a ".." segment');
+  }
   return entries;
 }
 
 // An entry name as readers compare it: percent-decoded, any case, a backslash as "/", no leading
 // "/" or "." segments.
 function partKey(name) {
+  const path = decodedPath(name);
+  return (normalizedPath(path) ?? path).toLowerCase();
+}
+
+function decodedPath(name) {
   const decoded = name.replace(/(?:%[0-9a-f]{2})+/gi, (escapes) =>
     Buffer.from(escapes.replace(/%/g, ''), 'hex').toString('utf8'),
   );
-  const path = decoded.replace(/\\/g, '/');
-  return (normalizedPath(path) ?? path).toLowerCase();
+  return decoded.replace(/\\/g, '/');
 }
 
 // The one entry for this part, or undefined when there is none.

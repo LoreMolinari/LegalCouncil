@@ -103,6 +103,22 @@ describe('DOCX main document part', () => {
     }
   });
 
+  it.each([
+    'word/x/../document.xml',
+    'word/%2e%2e/../document.xml',
+    'word/a%2Fb/../document.xml',
+    'word\\..\\x.xml',
+    'word/%2E%2E/x.xml',
+  ])('refuses an archive with the entry name %s', async (name) => {
+    await expect(
+      parse({
+        '_rels/.rels': rels('word/document.xml'),
+        'word/document.xml': documentXml('Uno'),
+        [name]: documentXml('Due'),
+      }),
+    ).rejects.toThrow(/"\.\." segment/);
+  });
+
   it('refuses a percent-encoded target when both spellings are in the archive', async () => {
     await expect(
       parse({
@@ -125,9 +141,8 @@ describe('DOCX main document part', () => {
       ['a leading slash', `/${name}`],
       ['a leading ./', `./${name}`],
       ['a dot segment', name.replace('/', '/./')],
-      ['a parent segment', name.replace('/', '/x/../')],
       ['a backslash', name.replace('/', '\\')],
-      ['an encoded letter', name.replace('/', '/../%77ord/')],
+      ['an encoded letter', name.replace('word', '%77ord')],
       ['an encoded slash', name.replace('/', '%2F')],
     ])('is refused next to a twin with %s', async (_, twin) => {
       await expect(
