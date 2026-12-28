@@ -100,13 +100,16 @@ function isFaint(levels, backgrounds) {
   return !(own ? [own] : backgrounds).some((background) => isReadable(color, background));
 }
 
-// Whether what a table style sets for some cells may hide text there. The stronger levels are the
-// run formats that win over it, the weaker ones those it wins over.
-function isFaintInPart(part, stronger, weaker, backgrounds) {
+// Whether what a table style sets for some cells may make text there invisible. The stronger levels
+// are the run formats that win over it, the weaker ones those it wins over. The fill of the part is
+// behind the text unless the cell or paragraph has its own (isCovered).
+function isFaintInPart(part, stronger, weaker, { backgrounds, isCovered }) {
+  const levels = [...stronger, part, ...weaker];
   const isOpen = (name) => stronger.every((level) => level[name] === undefined);
-  if (part.hidden && isOpen('hidden')) return true;
-  const sets = ['points', 'color'].some((name) => part[name] !== undefined && isOpen(name));
-  const behind = part.tableShade ? [part.tableShade] : backgrounds;
-  return sets && isFaint([...stronger, part, ...weaker], behind);
+  const fill = isCovered ? undefined : part.tableShade;
+  const changes =
+    (part.points !== undefined && isOpen('points')) ||
+    ((part.color !== undefined || fill) && isOpen('color'));
+  return changes && isFaint(levels, fill ? [fill] : backgrounds);
 }
 `;

@@ -77,7 +77,7 @@ function styleId(node, properties, reference) {
 
 // What is behind text once an element with this shading (undefined: not set, null: none) is entered.
 function shaded(outer, shade) {
-  return shade ? { ...outer, backgrounds: [shade] } : outer;
+  return shade ? { ...outer, backgrounds: [shade], isCovered: true } : outer;
 }
 
 // The formatting that applies inside a table, paragraph or run. Hiding a paragraph mark or web-only
@@ -90,6 +90,7 @@ const CONTEXTS = {
       ...outer,
       table,
       behindTable: outer.backgrounds,
+      isCovered: false,
       backgrounds: extremes([
         ...backgrounds,
         ...table.parts.map((part) => part.tableShade).filter(Boolean),
@@ -99,7 +100,8 @@ const CONTEXTS = {
   tc: (node, outer) => {
     const shade = shadeOf(node, 'tcPr');
     // A cell set to no fill shows what is behind the table, not the fill of the table style.
-    return shade === null ? { ...outer, backgrounds: outer.behindTable } : shaded(outer, shade);
+    if (shade === null) return { ...outer, backgrounds: outer.behindTable, isCovered: true };
+    return shaded(outer, shade);
   },
   p: (node, outer, styles) => {
     const paragraph = styles.format('paragraph', styleId(node, 'pPr', 'pStyle'));
@@ -117,7 +119,12 @@ const CONTEXTS = {
     const weaker = [table, styles.defaults];
     const faint =
       isFaint([...stronger, ...weaker], outer.backgrounds) ||
-      table.parts.some((part) => isFaintInPart(part, stronger, weaker, outer.backgrounds));
+      table.parts.some(
+        (part) =>
+          (part.hidden !== undefined &&
+            isHidden(direct, character, paragraph, part, styles.defaults)) ||
+          isFaintInPart(part, stronger, weaker, outer),
+      );
     return { ...outer, hidden, faint };
   },
 };
@@ -128,6 +135,7 @@ function readBody(body, styles) {
   let possiblyInvisible = false;
   let context = {
     hidden: false, faint: false, paragraph: {}, table: { parts: [] }, backgrounds: [WHITE], behindTable: [WHITE],
+    isCovered: false,
   };
   const outerContexts = [];
   let marked = false;

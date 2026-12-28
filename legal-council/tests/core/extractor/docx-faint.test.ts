@@ -120,6 +120,46 @@ describe('DOCX text that may be invisible', () => {
     expect(await isFlagged(body, styles)).toBe(expected);
   });
 
+  it.each([
+    ['a paragraph style', 'paragraph', false],
+    ['the default paragraph style', 'paragraph', true],
+    ['a character style', 'character', false],
+  ] as const)(
+    'flags text hidden in some cells although %s does not hide it',
+    async (_name, type, byDefault) => {
+      const styles =
+        style(
+          'table',
+          'Grid',
+          '<w:tblStylePr w:type="firstRow"><w:rPr><w:vanish/></w:rPr></w:tblStylePr>',
+        ) + style(type, 'Shown', '<w:rPr><w:vanish w:val="0"/></w:rPr>', '', byDefault);
+      const content =
+        type === 'character'
+          ? p(run('<w:rStyle w:val="Shown"/>'))
+          : p(run(''), byDefault ? '' : '<w:pStyle w:val="Shown"/>');
+      expect(await isFlagged(table(content, '', '<w:tblStyle w:val="Grid"/>'), styles)).toBe(true);
+    },
+  );
+
+  it('compares the text colour of some cells with what is really behind the text', async () => {
+    const tblStyle = '<w:tblStyle w:val="Grid"/>';
+    const white = `<w:rPr>${color('FFFFFF')}</w:rPr>`;
+    const dark = `<w:tcPr>${fill('4472C4')}</w:tcPr>`;
+    const header = style(
+      'table',
+      'Grid',
+      `<w:tblStylePr w:type="firstRow">${white}${dark}</w:tblStylePr>`,
+    );
+    expect(await isFlagged(table(p(run('')), '', tblStyle), header)).toBe(false);
+    expect(await isFlagged(table(p(run('')), fill('FFFFFF'), tblStyle), header)).toBe(true);
+    expect(await isFlagged(table(p(run('')), fill('auto'), tblStyle), header)).toBe(true);
+    expect(await isFlagged(table(p(run(''), fill('FFFFFF')), '', tblStyle), header)).toBe(true);
+    const lightPart = `${white}${dark}<w:tblStylePr w:type="firstRow"><w:tcPr>${fill('FFFFFF')}</w:tcPr></w:tblStylePr>`;
+    expect(
+      await isFlagged(table(p(run('')), '', tblStyle), style('table', 'Grid', lightPart)),
+    ).toBe(true);
+  });
+
   it('reads nested tables with many shaded parts without copying their colours', async () => {
     const part = `<w:tblStylePr w:type="firstRow"><w:tcPr>${fill('4472C4')}</w:tcPr></w:tblStylePr>`;
     let body = p(run(''));
