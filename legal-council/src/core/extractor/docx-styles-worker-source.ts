@@ -20,6 +20,8 @@
 export const DOCX_STYLES_SOURCE = String.raw`
 // Longer basedOn chains are refused: reading them takes time that grows with the square of the length.
 const MAX_STYLE_CHAIN = 100;
+// Word does not open a document with more styles ([MS-OI29500] 2.1.242).
+const MAX_STYLES = 4079;
 const PARTIAL_PARTS = [
   'firstRow', 'lastRow', 'firstCol', 'lastCol', 'band1Vert', 'band2Vert', 'band1Horz', 'band2Horz',
   'neCell', 'nwCell', 'seCell', 'swCell',
@@ -91,8 +93,9 @@ class Styles {
     this.resolved = new Map();
     const defaults = wordChild(wordChild(root, 'docDefaults'), 'rPrDefault');
     this.defaults = runFormat(wordChild(defaults, 'rPr'));
-    for (const node of root?.$$ || []) {
-      if (wordName(node) !== 'style') continue;
+    const nodes = (root?.$$ || []).filter((node) => wordName(node) === 'style');
+    if (nodes.length > MAX_STYLES) throw new ZipRefusal('the styles part has too many styles');
+    for (const node of nodes) {
       const style = readStyle(node);
       if (style.id !== undefined && !this.byId.has(style.id)) this.byId.set(style.id, style);
       const isDefault = wordAttribute(node, 'default');
