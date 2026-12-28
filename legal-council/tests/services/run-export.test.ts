@@ -4,6 +4,7 @@ import { exportRun } from '../../src/services/run-export.js';
 import { LaunchRegistry } from '../../src/services/launch-registry.js';
 import { PdfParser } from '../../src/core/extractor/pdf.js';
 import { openInsightsDb, seedCase, seedRun } from '../core/insights/fixtures.js';
+import { appendTranscriptFixture } from '../helpers/db-fixtures.js';
 
 describe('run export service PDF', () => {
   afterEach(() => closeDb());
@@ -67,6 +68,61 @@ describe('run export service PDF', () => {
       expect(parsedEnglish.text).toContain('Simulation report');
       expect(parsedEnglish.text).toContain('Strengths and weaknesses');
       expect(parsedEnglish.text).toContain('Complete transcript');
+    }
+  });
+
+  it('lets timers run while it writes a large transcript, from the rows read at the start', async () => {
+    const db = openInsightsDb();
+    seedCase(db, 'pdf-yield-case');
+    seedRun(db, 'pdf-yield-case', {
+      id: 'pdf-yield-run',
+      subRuns: [
+        { id: 'pdf-yield-run-1', normalized: 'favourable', ruling: 'DISPOSITIVO: Accoglie.' },
+      ],
+    });
+    for (let index = 0; index < 150; index += 1) {
+      appendTranscriptFixture(db, {
+        run_id: 'pdf-yield-run-1',
+        actor: 'attore',
+        act_type: 'written',
+        content: `Memoria ${index}. ${'Argomento della parte. '.repeat(60)}`,
+        is_ai_generated: true,
+      });
+    }
+    let ticks = 0;
+    const timer = setInterval(() => {
+      ticks += 1;
+      if (ticks === 1) {
+        appendTranscriptFixture(db, {
+          run_id: 'pdf-yield-run-1',
+          actor: 'giudice',
+          act_type: 'written',
+          content: 'Voce aggiunta durante la esportazione.',
+          is_ai_generated: true,
+        });
+      }
+    }, 0);
+    let artifact;
+    try {
+      artifact = await exportRun(db, 'pdf-yield-run', 'pdf', new LaunchRegistry());
+    } finally {
+      clearInterval(timer);
+    }
+    expect(ticks).toBeGreaterThan(0);
+    const parsed = await new PdfParser().parseBytes(
+      {
+        filePath: '/tmp/run-report-yield.pdf',
+        format: 'pdf',
+        sizeBytes: artifact.content.byteLength,
+        side: '',
+        classification: 'other',
+      },
+      artifact.content,
+    );
+    expect(parsed.kind).toBe('text');
+    if (parsed.kind === 'text') {
+      expect(parsed.text).toContain('Memoria 149.');
+      expect(parsed.text).not.toContain('Voce aggiunta durante la esportazione');
     }
   });
 });
