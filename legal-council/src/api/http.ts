@@ -60,6 +60,7 @@ function writeRes(
     'Content-Type': contentType,
     'Content-Length': Buffer.byteLength(payload),
     'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
     ...headers,
   });
   res.end(payload);
@@ -97,6 +98,7 @@ export function sendBuffer(
     'Content-Type': contentType,
     'Content-Length': content.byteLength,
     'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
     ...headers,
   });
   res.end(content);

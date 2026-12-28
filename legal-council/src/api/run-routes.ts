@@ -172,15 +172,11 @@ export const RUN_ROUTES: readonly RouteDefinition[] = [
       ctx.registry,
       reportLanguage,
     );
+    const safeId = ctx.params.runId.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80) || 'run';
+    const filename = `run-${safeId}.${exported.format}`;
     if (exported.format === 'pdf') {
-      const safeId = ctx.params.runId.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 80) || 'run';
-      return {
-        status: 200,
-        binary: exported.content,
-        contentType: exported.contentType,
-        filename: `run-${safeId}.pdf`,
-      };
+      return { status: 200, binary: exported.content, contentType: exported.contentType, filename };
     }
-    return { status: 200, text: exported.content, contentType: exported.contentType };
+    return { status: 200, text: exported.content, contentType: exported.contentType, filename };
   }),
 ];

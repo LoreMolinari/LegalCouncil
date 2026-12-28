@@ -212,7 +212,10 @@ export function createApiServer(options: ApiServerOptions): ApiServer {
       });
     }
     if ('text' in reply) {
-      return sendText(res, reply.status, reply.text, reply.contentType, cors);
+      const download: Record<string, string> = reply.filename
+        ? { 'Content-Disposition': `attachment; filename="${reply.filename}"` }
+        : {};
+      return sendText(res, reply.status, reply.text, reply.contentType, { ...cors, ...download });
     }
     if (reply.status === 204) {
       res.writeHead(204, cors);

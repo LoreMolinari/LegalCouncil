@@ -6,6 +6,8 @@
 
 The default address is `http://127.0.0.1:7411/api/v1`. Use `lc serve --port` to pick another port. The server binds only to loopback.
 
+Every response the API writes carries `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+
 ### Authentication
 
 Send `Authorization: Bearer <token>` on every API request except `GET /health`. The server creates the persistent token in `~/.legal-council/api-token` with mode `0600`. Use that token for local CLI and API clients. Do not paste it into the browser or save it in browser storage. `lc room` checks the health proof before sending the token.
@@ -149,7 +151,7 @@ Statuses: `pending`, `running`, `completed`, `stopped_at_cap`, `stopped` (stoppe
 | GET | `/runs/:runId/results` | `{ results: { run, outcomes, transcript_count, total_spend_usd } }` |
 | GET | `/runs/:runId/transcript?limit=&offset=` | `{ entries, total, limit, offset }`. `limit` 1 to 1000, default 200. `offset` is a non-negative integer, default 0; anything else answers 400. |
 | GET | `/runs/:runId/transcript?after=&limit=` | Live feed: `{ entries, total, limit, next_after }`, the entries written after cursor `after` (0 for the start) in write order. `after` is a non-negative integer; anything else answers 400. Pass `next_after` back to continue. Offset pages follow sub-run order, which shifts while sub-runs run in parallel; use this form for polling. |
-| GET | `/runs/:runId/export?format=json\|ndjson\|md\|txt\|pdf` | Text formats return a text body with the matching content type. PDF returns binary `application/pdf` with `Content-Disposition: attachment`. Nothing is written to disk. |
+| GET | `/runs/:runId/export?format=json\|ndjson\|md\|txt\|pdf` | Text formats return a text body with the matching content type. PDF returns binary `application/pdf`. Every format comes with `Content-Disposition: attachment` and the file name `run-<id>.<format>`. In `md`, text from the run (rulings, transcript) is escaped, so raw HTML, links and images in it show as text; `json`, `ndjson` and `txt` keep it verbatim. Nothing is written to disk. |
 | GET | `/runs/compare?left=&right=` | `{ left, right }`, each shaped like `results` above |
 
 Run setup (estimate and create):

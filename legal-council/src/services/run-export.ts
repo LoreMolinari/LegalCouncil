@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3';
 import { EXPORT_FORMATS, type ExportFormat } from '../types/domain.js';
 import { ServiceError } from './errors.js';
+import { escapeMarkdown } from './markdown.js';
 import type { LaunchRegistry } from './launch-registry.js';
 import { createPdfReport, type ReportLanguage } from './run-report-pdf.js';
 import { getRunResults, listRunTranscript } from './run-reads.js';
@@ -63,30 +64,39 @@ function exportProseRun(
   const title = `Run ${runId} (${results.run.status})`;
   const lines: string[] = [];
   if (format === 'md') {
-    lines.push(`# ${title}`, '', '> Simulazione generata da IA. Non ha valore legale.', '');
+    const md = escapeMarkdown;
+    lines.push(
+      `# Run ${md(runId)} (${md(results.run.status)})`,
+      '',
+      '> Simulazione generata da IA. Non ha valore legale.',
+      '',
+    );
     for (const outcome of results.outcomes) {
       lines.push(
-        `## Sentenza ${outcome.id}`,
+        `## Sentenza ${md(outcome.id)}`,
         '',
-        `**Esito normalizzato:** ${outcome.normalized_outcome}`,
+        `**Esito normalizzato:** ${md(outcome.normalized_outcome)}`,
         '',
         '### Fatti',
-        outcome.fatti,
+        md(outcome.fatti),
         '',
         '### Diritto',
-        outcome.diritto,
+        md(outcome.diritto),
         '',
         '### Motivazione',
-        outcome.motivazione,
+        md(outcome.motivazione),
         '',
         '### Dispositivo',
-        outcome.dispositivo,
+        md(outcome.dispositivo),
         '',
       );
     }
     lines.push('## Trascrizione', '');
     for (const entry of transcript) {
-      lines.push(`**${entry.sequence}. ${entry.actor}** (${entry.act_type}): ${entry.content}`, '');
+      lines.push(
+        `**${entry.sequence}. ${md(entry.actor)}** (${md(entry.act_type)}): ${md(entry.content)}`,
+        '',
+      );
     }
     return { format, content: lines.join('\n'), contentType: 'text/markdown' };
   }

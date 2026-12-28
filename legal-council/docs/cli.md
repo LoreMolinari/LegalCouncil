@@ -72,10 +72,10 @@ The examples use `node dist/cli/index.js`. The package also names this program `
 | `runs launch <run> [--cap <usd>]` | Starts a pending run. Ctrl+C stops it after the current act |
 | `runs status <run>` | Shows the status and spend |
 | `runs results <run> [--transcript-only]` | Shows the outcomes and transcript |
-| `runs export <run> <format> [--output <file>]` | Exports `json`, `ndjson`, `md`, `txt`, or `pdf`. Prints to the terminal without `--output`, which `pdf` requires |
+| `runs export <run> <format> [--output <file>]` | Exports `json`, `ndjson`, `md`, `txt`, or `pdf`. Prints to the terminal without `--output`, which `pdf` requires. In `md`, text from the run is escaped, so raw HTML, links and images in it show as text |
 | `runs compare <run> <run>` | Compares two runs |
 | `insights show <case> [--regenerate]` | Shows the analysis, or rebuilds it from completed runs |
-| `insights export <case> <format> [--output <file>]` | Exports the analysis as `json`, `md`, or `txt` |
+| `insights export <case> <format> [--output <file>]` | Exports the analysis as `json`, `md`, or `txt`. `md` escapes the analysis text the same way |
 | `corpus build <file>`, `corpus demo`, `corpus status` | Loads or describes the local store of law articles. Runs do not use it yet |
 | `keys set\|list\|remove` | Manages provider keys in the OS keychain. `keys set <provider>` prompts for the key or reads it from stdin; it also takes `env:VAR_NAME` or a key file |
 | `config show\|set\|reset` | Manages [settings](configuration.md) |

@@ -629,6 +629,11 @@ describe('runs', () => {
     expect(md.status).toBe(200);
     expect(md.headers.get('content-type')).toMatch(/text\/markdown/);
     expect(md.text).toMatch(/ha valore legale/i);
+    expect(md.headers.get('content-disposition')).toBe(`attachment; filename="run-${run.id}.md"`);
+    expect(md.headers.get('x-content-type-options')).toBe('nosniff');
+    const json = await call('GET', `/runs/${run.id}`);
+    expect(json.headers.get('x-content-type-options')).toBe('nosniff');
+    expect(json.headers.get('content-disposition')).toBeNull();
 
     const pdfResponse = await fetch(url(`/runs/${run.id}/export?format=pdf&language=en`), {
       headers: { Authorization: `Bearer ${TOKEN}` },
@@ -640,6 +645,7 @@ describe('runs', () => {
       `attachment; filename="run-${run.id}.pdf"`,
     );
     expect(pdfResponse.headers.get('cache-control')).toBe('no-store');
+    expect(pdfResponse.headers.get('x-content-type-options')).toBe('nosniff');
     expect(Number(pdfResponse.headers.get('content-length'))).toBe(pdf.byteLength);
     expect(pdf.subarray(0, 5).toString('ascii')).toBe('%PDF-');
 

@@ -126,3 +126,53 @@ describe('run export service PDF', () => {
     }
   });
 });
+
+const UNTRUSTED = [
+  '<img src="https://example.test/pixel.png"> &lt;b&gt;',
+  '![pixel](https://example.test/pixel.png) and [link](https://example.test/)',
+  '[ref]: https://example.test/ref',
+  '# Not our heading',
+  '> Not our disclaimer',
+  'Underlined',
+  '===',
+  '`<code>` \\[escaped\\]',
+].join('\n');
+
+describe('run export service Markdown', () => {
+  afterEach(() => closeDb());
+
+  function seedUntrustedRun() {
+    const db = openInsightsDb();
+    seedCase(db, 'md-export-case');
+    seedRun(db, 'md-export-case', {
+      id: 'md-export-run',
+      subRuns: [{ id: 'md-export-run-1', normalized: 'favourable', ruling: UNTRUSTED }],
+    });
+    return db;
+  }
+
+  it('makes raw HTML, links, images and line markers in untrusted text inert', async () => {
+    const db = seedUntrustedRun();
+    const { content } = await exportRun(db, 'md-export-run', 'md', new LaunchRegistry());
+
+    expect(content).toMatch(/^# Run md-export-run \(completed\)\n\n> Simulazione generata da IA/);
+    expect(content).toContain('\n## Sentenza md-export-run-1\n');
+    expect(content).toContain('\n### Dispositivo\n');
+    expect(content).toContain('\n## Trascrizione\n');
+    expect(content).toContain('\\<img src="https://example.test/pixel.png"\\> \\&lt;b\\&gt;');
+    expect(content).toContain('!\\[pixel\\](https://example.test/pixel.png)');
+    expect(content).toContain('\n\\[ref\\]: https://example.test/ref\n');
+    expect(content).toContain('\n\\# Not our heading\n');
+    expect(content).toContain('\n\\> Not our disclaimer\n');
+    expect(content).toContain('\nUnderlined\n\\===\n');
+    expect(content).toContain('\\`\\<code\\>\\` \\\\\\[escaped\\\\\\]');
+    expect(content).not.toMatch(/[^\\]<img/);
+    expect(content).not.toMatch(/[^\\]!?\[(pixel|link|ref)\]/);
+  });
+
+  it.each(['json', 'ndjson', 'txt'] as const)('leaves the %s export verbatim', async (format) => {
+    const db = seedUntrustedRun();
+    const { content } = await exportRun(db, 'md-export-run', format, new LaunchRegistry());
+    expect(content).toContain(format === 'txt' ? UNTRUSTED : JSON.stringify(UNTRUSTED));
+  });
+});
