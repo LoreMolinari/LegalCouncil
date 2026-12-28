@@ -9,7 +9,8 @@ const NO_NESTED_WORKERS =
   "require('node:module').syncBuiltinESMExports();";
 
 function receiveJob(job) {
-  const { source, workerData, bytes, memoryLimit, pollMs, label, maxTextChars, maxErrorChars } = job;
+  const { source, workerData, workerExecArgv, bytes, memoryLimit, pollMs, label, maxTextChars,
+          maxErrorChars } = job;
   const data = new Uint8Array(bytes);
   let received = 0;
   process.stdin.on('end', () => process.exit(1));
@@ -41,6 +42,7 @@ function receiveJob(job) {
     const fail = (message) => reply({ ok: false, message: message.slice(0, maxErrorChars) });
     const worker = new Worker(NO_NESTED_WORKERS + source, {
       eval: true,
+      execArgv: workerExecArgv,
       workerData: { ...workerData, data },
       transferList: [data.buffer],
       resourceLimits: { maxOldGenerationSizeMb: memoryLimit / (1024 * 1024) },
