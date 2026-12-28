@@ -17,13 +17,12 @@ import type Database from 'better-sqlite3';
 import { LegacyIsolationError } from '../types/legacy-isolation-error.js';
 import { clearErasureResidue } from './case-erasure-residue.js';
 import { hasRunningRun } from './runs.js';
-import { claimStrictV2Execution } from './strict-v2-execution-claim.js';
 import {
   hasPrototypeStrictRecords,
   RUN_FAMILY_CTE,
   strictV2SchemaIsUnsafe,
 } from './strict-v2-legacy-isolation.js';
-import { claimStrictV2Parent } from './strict-v2-parent-claim.js';
+import { claimStrictV2Roots, releaseStrictV2Roots } from './strict-v2-root-claims.js';
 
 type CaseErasure = 'erased' | 'not_found' | 'active';
 
@@ -32,10 +31,6 @@ interface ErasureTarget {
   column: 'id' | 'case_id' | 'run_id' | 'root_id';
   strict: boolean;
   hasChildId: boolean;
-}
-
-interface Released {
-  release(): void;
 }
 
 /** Attempt states that may still have a worker or an unsettled reservation. */
@@ -61,7 +56,7 @@ export function eraseCase(
   if (db.inTransaction) throw new Error('Case erasure must own its transaction');
   const roots = db.transaction(() => rootsToClaim(db, caseId)).deferred();
   if (roots === 'active') return 'active';
-  const claims = claimRoots(db, roots);
+  const claims = claimStrictV2Roots(db, roots);
   if (!claims) return 'active';
   let outcome: CaseErasure;
   try {
@@ -69,22 +64,10 @@ export function eraseCase(
       .transaction(() => eraseInTransaction(db, caseId, new Set(roots), isLaunching, beforeDelete))
       .immediate();
   } finally {
-    releaseAll(claims);
+    releaseStrictV2Roots(claims);
   }
   if (outcome === 'erased') clearErasureResidue(db);
   return outcome;
-}
-
-/** A claim that fails to release stays retained by its module and only blocks its own root,
- * which is either erased or still settled. */
-function releaseAll(claims: readonly Released[]): void {
-  for (const claim of claims) {
-    try {
-      claim.release();
-    } catch {
-      // Retained until the process exits.
-    }
-  }
 }
 
 /** Roots whose claims must be held during the erasure, or `active` when one is clearly live. */
@@ -94,23 +77,6 @@ function rootsToClaim(db: Database.Database, caseId: string): string[] | 'active
   assertErasable(db, runIds, targets);
   if (hasLiveRun(db, caseId, runIds, targets)) return 'active';
   return strictRootsOf(db, runIds, targets);
-}
-
-/** Hold the execution and parent claim of every root, proving no cooperating worker holds one. */
-function claimRoots(db: Database.Database, roots: readonly string[]): Released[] | undefined {
-  // Claims need a file database; no worker can hold a claim on an in-memory one.
-  if (db.memory || roots.length === 0) return [];
-  const held: Released[] = [];
-  try {
-    for (const root of roots) {
-      held.push(claimStrictV2Execution(db, root));
-      held.push(claimStrictV2Parent(db, root));
-    }
-    return held;
-  } catch {
-    releaseAll(held);
-    return undefined;
-  }
 }
 
 function eraseInTransaction(
