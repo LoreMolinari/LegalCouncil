@@ -494,3 +494,29 @@ describe('AI drafting model binding', () => {
     expect(body.model).toBe('override-model');
   });
 });
+
+describe('concurrent AI drafts', () => {
+  it('refuses a second AI draft of the same case while one is running, then allows it again', async () => {
+    const caseId = 'dossier-ai-concurrent';
+    await createDraftableCase(caseId);
+    const { requestStarted, continueResponse, drafting } = startPausedAiDraft(caseId);
+    await requestStarted;
+    const options = {
+      providerDisclosureConfirmed: true,
+      expectedProvider: 'openai',
+      expectedBaseUrl: 'https://api.openai.com/v1',
+      expectedModel: 'test-model',
+    };
+
+    await expect(draftDossierWithAi(db, caseId, options)).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    continueResponse();
+    await expect(drafting).resolves.toMatchObject({ facts: 'AI draft fact.' });
+
+    await expect(draftDossierWithAi(db, caseId, options)).resolves.toMatchObject({
+      facts: 'AI draft fact.',
+    });
+  });
+});

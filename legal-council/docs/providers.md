@@ -38,7 +38,7 @@ node dist/cli/index.js cases draft-dossier "$case_id" --ai --confirm-provider-di
   --expected-provider openai --expected-base-url https://api.openai.com/v1 --expected-model "$drafting_model"
 ```
 
-Use the displayed proxy URL for LiteLLM. Use an empty URL and the model `mock` for `mock`. Drafting uses the configured model unless `LEGAL_COUNCIL_MODEL` overrides it; the disclosure, the GUI and `GET /settings` (`drafting_model`) show the model drafting will call. If the provider, endpoint or model changes, review and confirm it again. See [what text leaves your device](privacy.md#data-handling).
+Use the displayed proxy URL for LiteLLM. Use an empty URL and the model `mock` for `mock`. Drafting uses the configured model unless `LEGAL_COUNCIL_MODEL` overrides it; the disclosure, the GUI and `GET /settings` (`drafting_model`) show the model drafting will call. If the provider, endpoint or model changes, review and confirm it again. One AI draft of a case runs at a time in a process; a second request gets a conflict until the first finishes. AI drafting is not counted against `global_budget_usd`, which covers simulation runs only. See [what text leaves your device](privacy.md#data-handling).
 
 ## Review costs before launch
 
