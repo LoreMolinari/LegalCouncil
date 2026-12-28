@@ -4,6 +4,7 @@
  * and account, null for a missing password, false for a missing delete, and errors with a code.
  */
 
+import { inspect } from 'node:util';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createMemoryStore } from '../helpers/key-stores.js';
 
@@ -136,6 +137,23 @@ describe('default store failures', () => {
     const failure = await osKeychainStore.set('litellm', 'proxy-key').catch((err: unknown) => err);
     expect(failure).toBeInstanceOf(KeychainError);
     expect(failure).toMatchObject({ provider: 'litellm', cause: locked });
+  });
+
+  it('leaves no key in the error or its causes, and keeps the error code', async () => {
+    const quote = 'rejected plain-proxy-key-1 and sk-proj-SecretTail12345';
+    osFailure.call = Object.assign(new Error(quote, { cause: new Error(quote) }), {
+      code: 'PlatformFailure',
+    });
+    const failure = await osKeychainStore
+      .set('litellm', 'plain-proxy-key-1')
+      .catch((err: unknown) => err);
+    const shown = inspect(failure, { depth: null, showHidden: true });
+    expect(shown).not.toContain('plain-proxy-key-1');
+    expect(shown).not.toContain('SecretTail');
+    expect(failure).toMatchObject({ cause: { code: 'PlatformFailure' } });
+
+    const read = await osKeychainStore.get('openai').catch((err: unknown) => err);
+    expect(inspect(read, { depth: null, showHidden: true })).not.toContain('SecretTail');
   });
 
   it('reports a keychain that cannot be opened as a KeychainError', async () => {

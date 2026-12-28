@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { homedir } from 'node:os';
-import { redactForStorage, redactSecrets } from '../../src/core/redact.js';
+import { inspect } from 'node:util';
+import { redactError, redactForStorage, redactSecrets } from '../../src/core/redact.js';
 
 describe('redactForStorage', () => {
   it('replaces the home directory and key-shaped strings', () => {
@@ -88,5 +89,54 @@ describe('redactSecrets on bearer keys', () => {
   it('replaces the whole key, whatever printable characters it holds', () => {
     const out = redactSecrets('refused: Authorization: Bearer proxy!SecretTail12345 (401)');
     expect(out).toBe('refused: Authorization: [redacted] (401)');
+  });
+});
+
+describe('redactError', () => {
+  const secret = 'plain-proxy-key-1';
+
+  it('removes a known secret and key shapes from the whole cause chain, and keeps the rest', () => {
+    const root = Object.assign(new TypeError(`rejected ${secret}`), {
+      code: 'NoStorageAccess',
+      detail: `value=${secret}`,
+      request: { password: secret },
+    });
+    const middle = new Error('refused sk-proj-SecretTail12345', { cause: root });
+    const outer = new Error(`write of ${secret} failed`, { cause: middle });
+
+    const safe = redactError(outer, secret);
+
+    const shown = inspect(safe, { depth: null, showHidden: true });
+    expect(shown).not.toContain(secret);
+    expect(shown).not.toContain('SecretTail');
+    expect(safe.message).toBe('write of [redacted] failed');
+    expect(safe.stack).toContain('redact.test.ts');
+    const safeRoot = (safe.cause as Error).cause as Error;
+    expect(safeRoot).toBeInstanceOf(TypeError);
+    expect(safeRoot).toMatchObject({
+      name: 'TypeError',
+      message: 'rejected [redacted]',
+      code: 'NoStorageAccess',
+      detail: 'value=[redacted]',
+    });
+    expect(safeRoot).not.toHaveProperty('request');
+    expect(outer.message).toContain(secret);
+  });
+
+  it('accepts a thrown value that is not an error, and a cause that is one', () => {
+    expect(redactError(`failed for ${secret}`, secret).message).toBe('failed for [redacted]');
+    const safe = redactError(new Error('outer', { cause: `inner ${secret}` }), secret);
+    expect((safe.cause as Error).message).toBe('inner [redacted]');
+  });
+
+  it('ends on a cause chain that loops', () => {
+    const loop = new Error(`loop ${secret}`);
+    loop.cause = loop;
+    expect(inspect(redactError(loop, secret), { depth: null })).not.toContain(secret);
+  });
+
+  it('copies an error whose name and message are getters', () => {
+    const safe = redactError(new DOMException(`stopped ${secret}`, 'AbortError'), secret);
+    expect(safe).toMatchObject({ name: 'AbortError', message: 'stopped [redacted]' });
   });
 });

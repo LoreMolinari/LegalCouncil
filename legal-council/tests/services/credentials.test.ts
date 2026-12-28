@@ -4,6 +4,7 @@
  * in-memory store; the real one is never touched.
  */
 
+import { inspect } from 'node:util';
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { openTestDb, closeDb } from '../../src/db/index.js';
 import { getApiKeyByProvider } from '../../src/db/api_keys.js';
@@ -175,6 +176,35 @@ describe('Key handling', () => {
     const failure = await hasStoredKey('openai').catch((err: unknown) => String(err));
     expect(failure).toContain('rejected [redacted]');
     expect(failure).not.toContain('SecretTail');
+  });
+
+  it('leaves no key in the cause of a failed write', async () => {
+    const key = 'plain-proxy-key-1';
+    setKeyStore({
+      ...lockedStore,
+      set: async () => {
+        throw new KeychainError('litellm', `rejected ${key}`, { cause: new Error(`bad ${key}`) });
+      },
+    });
+    const failure = await storeProviderKey(db, 'litellm', key).catch((err: unknown) => err);
+    expect(inspect(failure, { depth: null, showHidden: true })).not.toContain(key);
+    expect((failure as ServiceError).message).toContain('rejected [redacted]');
+    expect((failure as ServiceError).cause).toBeInstanceOf(KeychainError);
+    expect((failure as ServiceError).cause).toMatchObject({
+      provider: 'litellm',
+      cause: { message: 'bad [redacted]' },
+    });
+  });
+
+  it('leaves no key in the cause of a failed read', async () => {
+    setKeyStore({
+      ...lockedStore,
+      get: async () => {
+        throw new KeychainError('openai', 'rejected sk-proj-SecretTail12345');
+      },
+    });
+    const failure = await hasStoredKey('openai').catch((err: unknown) => err);
+    expect(inspect(failure, { depth: null, showHidden: true })).not.toContain('SecretTail');
   });
 
   it('refuses to record a key the keychain could not store, and keeps the cause', async () => {

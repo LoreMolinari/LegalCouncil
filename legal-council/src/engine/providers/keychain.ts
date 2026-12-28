@@ -10,6 +10,7 @@
 // ============================================================================
 
 import type { AsyncEntry } from '@napi-rs/keyring';
+import { redactError } from '../../core/redact.js';
 import type { ProviderFamily } from './types.js';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -30,7 +31,7 @@ export interface KeyStore {
 
 /**
  * The OS keychain could not be used for a provider: it is unavailable, locked, or
- * refused access. A missing key is not an error. The keychain's own error is the cause.
+ * refused access. A missing key is not an error. The cause is the keychain's own error, without keys.
  */
 export class KeychainError extends Error {
   readonly provider: ProviderFamily;
@@ -76,8 +77,19 @@ function openEntry(Entry: typeof AsyncEntry, provider: ProviderFamily): AsyncEnt
   return new Entry(KEYCHAIN_SERVICE, provider, { linux: { store: 'secret-service' } });
 }
 
-function describeCause(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
+/** What the keychain reported, without `key` or anything shaped like a key in it or its causes. */
+function keychainError(
+  action: string,
+  provider: ProviderFamily,
+  error: unknown,
+  key?: string,
+): KeychainError {
+  const cause = redactError(error, key);
+  return new KeychainError(
+    provider,
+    `Could not ${action} the OS keychain for ${provider}: ${cause.message}`,
+    { cause },
+  );
 }
 
 // ─── Default Store ───────────────────────────────────────────────────────────
@@ -93,12 +105,8 @@ export const osKeychainStore: KeyStore = {
     if (!Entry) return undefined;
     try {
       return (await openEntry(Entry, provider).getPassword()) ?? undefined;
-    } catch (cause) {
-      throw new KeychainError(
-        provider,
-        `Could not read the OS keychain for ${provider}: ${describeCause(cause)}`,
-        { cause },
-      );
+    } catch (error) {
+      throw keychainError('read', provider, error);
     }
   },
 
@@ -107,12 +115,8 @@ export const osKeychainStore: KeyStore = {
     if (!Entry) throw new KeychainError(provider, `Keychain unavailable for ${provider}.`);
     try {
       await openEntry(Entry, provider).setPassword(key);
-    } catch (cause) {
-      throw new KeychainError(
-        provider,
-        `Could not write to the OS keychain for ${provider}: ${describeCause(cause)}`,
-        { cause },
-      );
+    } catch (error) {
+      throw keychainError('write to', provider, error, key);
     }
   },
 
@@ -122,12 +126,8 @@ export const osKeychainStore: KeyStore = {
     try {
       // Resolves to false when there is no entry, which needs no handling.
       await openEntry(Entry, provider).deletePassword();
-    } catch (cause) {
-      throw new KeychainError(
-        provider,
-        `Could not delete from the OS keychain for ${provider}: ${describeCause(cause)}`,
-        { cause },
-      );
+    } catch (error) {
+      throw keychainError('delete from', provider, error);
     }
   },
 };

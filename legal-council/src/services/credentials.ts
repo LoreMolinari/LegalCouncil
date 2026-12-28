@@ -6,7 +6,7 @@
  * The API reports presence only and never returns a key.
  */
 
-import { redactSecrets } from '../core/redact.js';
+import { redactError } from '../core/redact.js';
 import type Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
 import {
@@ -124,13 +124,17 @@ export function isKnownProvider(provider: string): provider is (typeof KNOWN_PRO
   return (KNOWN_PROVIDERS as readonly string[]).includes(provider);
 }
 
-function describeCause(cause: unknown): string {
-  return redactSecrets(cause instanceof Error ? cause.message : String(cause));
-}
-
-/** A keychain failure as a precondition error that says what to do, with the keychain error as its cause. */
-function keychainFailure(message: string, cause: unknown): ServiceError {
-  return new ServiceError('precondition', message, { cause });
+/**
+ * A keychain failure as a precondition error that says what to do. `describe` gets the reason.
+ * The keychain error is the cause. Neither holds `key` or anything shaped like a key.
+ */
+function keychainFailure(
+  error: unknown,
+  describe: (reason: string) => string,
+  key?: string,
+): ServiceError {
+  const cause = redactError(error, key);
+  return new ServiceError('precondition', describe(cause.message), { cause });
 }
 
 /**
@@ -208,8 +212,10 @@ export async function storeProviderKey(
     await getKeyStore().set(provider, trimmed);
   } catch (err) {
     throw keychainFailure(
-      `The OS keychain is unavailable, so the key was not stored (${describeCause(err)}). Unlock the keychain and try again, or set ${ENV_NAMES[provider] ?? GENERIC_ENV_NAME} instead.`,
       err,
+      (reason) =>
+        `The OS keychain is unavailable, so the key was not stored (${reason}). Unlock the keychain and try again, or set ${ENV_NAMES[provider] ?? GENERIC_ENV_NAME} instead.`,
+      trimmed,
     );
   }
   const envName = ENV_NAMES[provider];
@@ -239,8 +245,9 @@ export async function hasStoredKey(provider: string): Promise<boolean> {
     return (await getKeyStore().get(provider)) !== undefined;
   } catch (err) {
     throw keychainFailure(
-      `Could not read the OS keychain for ${provider} (${describeCause(err)}). Unlock the keychain, or set ${ENV_NAMES[provider] ?? GENERIC_ENV_NAME} for this session.`,
       err,
+      (reason) =>
+        `Could not read the OS keychain for ${provider} (${reason}). Unlock the keychain, or set ${ENV_NAMES[provider] ?? GENERIC_ENV_NAME} for this session.`,
     );
   }
 }
@@ -258,8 +265,9 @@ export async function removeProviderKey(db: Database.Database, provider: string)
     await getKeyStore().delete(provider);
   } catch (err) {
     throw keychainFailure(
-      `Could not remove the ${provider} key from the OS keychain (${describeCause(err)}), so it is still stored. Unlock the keychain and try again.`,
       err,
+      (reason) =>
+        `Could not remove the ${provider} key from the OS keychain (${reason}), so it is still stored. Unlock the keychain and try again.`,
     );
   }
   const envName = ENV_NAMES[provider];
@@ -301,9 +309,13 @@ export async function loadProviderKeysIntoEnvironment(
     try {
       key = await getKeyStore().get(provider);
     } catch (err) {
-      const message = `Could not read the OS keychain for ${provider} (${describeCause(err)}). Unlock the keychain, or set ${envName} for this session.`;
-      if (provider === providerInUse) throw keychainFailure(message, err);
-      log(`Warning: ${message}`);
+      const failure = keychainFailure(
+        err,
+        (reason) =>
+          `Could not read the OS keychain for ${provider} (${reason}). Unlock the keychain, or set ${envName} for this session.`,
+      );
+      if (provider === providerInUse) throw failure;
+      log(`Warning: ${failure.message}`);
       continue;
     }
     if (key) {
