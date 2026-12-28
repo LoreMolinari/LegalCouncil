@@ -11,12 +11,17 @@
  * - Word ignores the content of the styles named in EMPTY_STYLES.
  *
  * The styles also give the colour, size and shading of text (see docx-appearance-worker-source.ts).
- * Shading that a table style gives to some cells only, such as a header row, is listed on its own:
- * which cells get it is not worked out.
+ * What a table style sets for the whole table wins over its own formatting. What it sets for some
+ * cells only (PARTIAL_PARTS), such as a header row, is listed on its own: which cells get it is not
+ * worked out, so text it may hide is kept and flagged.
  *
  * Expects `parseStringPromise` from xml2js and the helpers of docx-worker-source.ts in scope.
  */
 export const DOCX_STYLES_SOURCE = String.raw`
+const PARTIAL_PARTS = [
+  'firstRow', 'lastRow', 'firstCol', 'lastCol', 'band1Vert', 'band2Vert', 'band1Horz', 'band2Horz',
+  'neCell', 'nwCell', 'seCell', 'swCell',
+];
 const EMPTY_STYLES = new Set(['NoList', 'DefaultParagraphFont', 'TableNormal']);
 
 // What run properties set. A name that is undefined is not set at this level.
@@ -36,16 +41,34 @@ function shadeOf(node, properties) {
 }
 
 function styleFormat(node) {
-  const partShades = (node.$$ || [])
-    .filter((child) => wordName(child) === 'tblStylePr')
-    .map((part) => shadeOf(part, 'tcPr'))
-    .filter(Boolean);
-  return {
+  const format = {
     ...runFormat(wordChild(node, 'rPr')),
     paragraphShade: shadeOf(node, 'pPr'),
     tableShade: shadeOf(node, 'tcPr') ?? shadeOf(node, 'tblPr'),
-    partShades: partShades.length > 0 ? partShades : undefined,
   };
+  // Flat names, such as "firstRow.color", so that each one is inherited on its own.
+  for (const part of node.$$ || []) {
+    if (wordName(part) !== 'tblStylePr') continue;
+    const type = wordAttribute(part, 'type');
+    if (type !== 'wholeTable' && !PARTIAL_PARTS.includes(type)) continue;
+    const own = { ...runFormat(wordChild(part, 'rPr')), tableShade: shadeOf(part, 'tcPr') };
+    for (const [name, value] of Object.entries(own)) format[type + '.' + name] = value;
+  }
+  return format;
+}
+
+// The format of a table style: the whole table, and in parts what it sets for some cells.
+function tableFormat(format) {
+  const partFormat = (type) => {
+    const own = {};
+    for (const name of ['hidden', 'color', 'points', 'highlight', 'shade', 'tableShade']) {
+      const value = format[type + '.' + name];
+      if (value !== undefined) own[name] = value;
+    }
+    return own;
+  };
+  const parts = PARTIAL_PARTS.map(partFormat).filter((part) => Object.keys(part).length > 0);
+  return { ...format, ...partFormat('wholeTable'), parts };
 }
 
 function readStyle(node) {
@@ -82,6 +105,7 @@ class Styles {
     if (!format) {
       const style = id === undefined ? this.defaultStyles.get(type) : this.byId.get(id);
       format = this.inherited(type, style);
+      if (type === 'table') format = tableFormat(format);
       this.resolved.set(key, format);
     }
     return format;

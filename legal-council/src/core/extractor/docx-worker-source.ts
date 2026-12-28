@@ -90,7 +90,10 @@ const CONTEXTS = {
       ...outer,
       table,
       behindTable: outer.backgrounds,
-      backgrounds: [...backgrounds, ...(table.partShades ?? [])],
+      backgrounds: extremes([
+        ...backgrounds,
+        ...table.parts.map((part) => part.tableShade).filter(Boolean),
+      ]),
     };
   },
   tc: (node, outer) => {
@@ -110,8 +113,12 @@ const CONTEXTS = {
     // All of a hidden run is hidden, with any text box in it.
     const hidden =
       outer.hidden || isHidden(direct, character, paragraph, table, styles.defaults);
-    const levels = [direct, character, paragraph, table, styles.defaults];
-    return { ...outer, hidden, faint: isFaint(levels, outer.backgrounds) };
+    const stronger = [direct, character, paragraph];
+    const weaker = [table, styles.defaults];
+    const faint =
+      isFaint([...stronger, ...weaker], outer.backgrounds) ||
+      table.parts.some((part) => isFaintInPart(part, stronger, weaker, outer.backgrounds));
+    return { ...outer, hidden, faint };
   },
 };
 
@@ -120,7 +127,7 @@ function readBody(body, styles) {
   let current = '';
   let possiblyInvisible = false;
   let context = {
-    hidden: false, faint: false, paragraph: {}, table: {}, backgrounds: [WHITE], behindTable: [WHITE],
+    hidden: false, faint: false, paragraph: {}, table: { parts: [] }, backgrounds: [WHITE], behindTable: [WHITE],
   };
   const outerContexts = [];
   let marked = false;

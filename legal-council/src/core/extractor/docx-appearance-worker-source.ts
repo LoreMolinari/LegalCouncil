@@ -82,6 +82,13 @@ function isReadable(color, background) {
   return (light + 0.05) / (dark + 0.05) >= MIN_CONTRAST;
 }
 
+// The darkest and the lightest colour: text that contrasts with any of them contrasts with one of these.
+function extremes(colors) {
+  if (colors.length <= 2) return colors;
+  const sorted = [...colors].sort((a, b) => luminance(a) - luminance(b));
+  return [sorted[0], sorted[sorted.length - 1]];
+}
+
 // Whether text may be invisible. The levels are run formats, the most specific first. The possible
 // backgrounds are those behind the run: one readable is enough.
 function isFaint(levels, backgrounds) {
@@ -91,5 +98,15 @@ function isFaint(levels, backgrounds) {
   if (!color) return false; // an automatic colour contrasts with its background
   const own = set('highlight') ?? set('shade');
   return !(own ? [own] : backgrounds).some((background) => isReadable(color, background));
+}
+
+// Whether what a table style sets for some cells may hide text there. The stronger levels are the
+// run formats that win over it, the weaker ones those it wins over.
+function isFaintInPart(part, stronger, weaker, backgrounds) {
+  const isOpen = (name) => stronger.every((level) => level[name] === undefined);
+  if (part.hidden && isOpen('hidden')) return true;
+  const sets = ['points', 'color'].some((name) => part[name] !== undefined && isOpen(name));
+  const behind = part.tableShade ? [part.tableShade] : backgrounds;
+  return sets && isFaint([...stronger, part, ...weaker], behind);
 }
 `;

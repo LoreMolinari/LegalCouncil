@@ -136,6 +136,15 @@ describe('DOCX text hidden by a style', () => {
     const body = paragraph('', rStyle('A')) + paragraph('', rStyle('C'));
     expect(await textOfDocx(docxWithStyles(body, styles))).toBe(`Testo\n\n${MARKER}`);
   });
+
+  it('leaves out text that a table style hides in the whole table', async () => {
+    const whole = `<w:tblStylePr w:type="wholeTable">${HIDDEN}</w:tblStylePr>`;
+    const styles = style('table', 'T', whole) + style('table', 'Kid', '', 'T');
+    const body =
+      '<w:tbl><w:tblPr><w:tblStyle w:val="Kid"/></w:tblPr><w:tr><w:tc>' +
+      `${paragraph('', '')}</w:tc></w:tr></w:tbl>`;
+    expect(await textOfDocx(docxWithStyles(body, styles))).toBe(MARKER);
+  });
 });
 
 describe('DOCX styles part', () => {

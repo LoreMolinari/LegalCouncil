@@ -95,6 +95,38 @@ describe('DOCX text that may be invisible', () => {
     expect(await isFlagged(table(p(WHITE)), styles)).toBe(true);
   });
 
+  it.each([
+    ['hides it', '<w:rPr><w:vanish/></w:rPr>', '', true],
+    ['makes it white', `<w:rPr>${color('FFFFFF')}</w:rPr>`, '', true],
+    ['makes it tiny', '<w:rPr><w:sz w:val="2"/></w:rPr>', '', true],
+    [
+      'makes it white on a dark fill',
+      `<w:rPr>${color('FFFFFF')}</w:rPr><w:tcPr>${fill('4472C4')}</w:tcPr>`,
+      '',
+      false,
+    ],
+    ['hides it but the run shows it', '<w:rPr><w:vanish/></w:rPr>', '<w:vanish w:val="0"/>', false],
+    [
+      'makes it white but the run is red',
+      `<w:rPr>${color('FFFFFF')}</w:rPr>`,
+      color('FF0000'),
+      false,
+    ],
+  ])('keeps text whose table style %s in some cells', async (_name, part, rPr, expected) => {
+    const styles =
+      style('table', 'Grid', `<w:tblStylePr w:type="firstRow">${part}</w:tblStylePr>`) +
+      style('table', 'Kid', '', 'Grid');
+    const body = table(p(run(rPr)), '', '<w:tblStyle w:val="Kid"/>');
+    expect(await isFlagged(body, styles)).toBe(expected);
+  });
+
+  it('reads nested tables with many shaded parts without copying their colours', async () => {
+    const part = `<w:tblStylePr w:type="firstRow"><w:tcPr>${fill('4472C4')}</w:tcPr></w:tblStylePr>`;
+    let body = p(run(''));
+    for (let depth = 0; depth < 300; depth++) body = table(body, '', '<w:tblStyle w:val="Grid"/>');
+    expect(await isFlagged(body, style('table', 'Grid', part.repeat(3000)))).toBe(false);
+  });
+
   it('does not flag blank or hidden text', async () => {
     const blank = run(color('FFFFFF') + '<w:sz w:val="2"/>', '  ');
     const hidden = run(color('FFFFFF') + '<w:vanish/>', 'nascosto');
