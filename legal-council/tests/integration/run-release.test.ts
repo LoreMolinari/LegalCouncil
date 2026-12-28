@@ -485,6 +485,11 @@ describe('resume after a release', () => {
     // The parent still holds its claim, so it may yet start the worker.
     expect(() => release(later)).toThrow(/Another process is working on run root/);
     claim.release();
+    // An attempt without a worker has no owner: a recorded one is damage, which is explained.
+    const setOwner = db.prepare("UPDATE runs SET owner_pid = ? WHERE id = 'root'");
+    setOwner.run(2147483639);
+    expect(() => release(later)).toThrow(/incomplete or inconsistent/);
+    setOwner.run(null);
     release(later);
     vi.restoreAllMocks();
     expect(

@@ -196,9 +196,14 @@ function write(
 /** End a live attempt as crash recovery does, so that the case can be edited and deleted. */
 function closeAttempt(db: Database.Database, runId: string): void {
   const strict = readStrictRoot(db, runId)!;
-  if (strict.state === 'unbound')
-    abandonStrictV2PrespawnInTransaction(db, runId, strict.active_generation);
-  else if (
+  if (strict.state === 'unbound') {
+    try {
+      abandonStrictV2PrespawnInTransaction(db, runId, strict.active_generation);
+    } catch (cause) {
+      if (cause instanceof Database.SqliteError) throw cause;
+      throw new InconsistentAttempt('Run release could not abandon the attempt', { cause });
+    }
+  } else if (
     (strict.state === 'active' || strict.state === 'draining') &&
     !fenceStrictV2DeadOwnerInTransaction(db, runId)
   )
