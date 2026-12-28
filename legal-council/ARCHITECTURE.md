@@ -140,7 +140,7 @@ Tools enforce these rules where they can check them. Code review covers the rest
 - The API never returns a key. It accepts one only on the write-only `PUT /providers/:provider/key` route, which stores it in the server's OS keychain. `GET /settings` reports `key_configured` and `source`.
 - The bearer token for the API is `~/.legal-council/api-token` (mode 0600), created by `lc serve`.
 - AI drafting requires disclosure confirmation bound to the selected provider, endpoint and effective drafting model (`effectiveDraftingModel` in `settings.ts`); a mismatch requires fresh confirmation before extraction. Extracted document text is sent to the configured OpenAI-compatible OpenAI or Anthropic endpoint or LiteLLM proxy. Mock drafting is offline; a proxy may forward text elsewhere.
-- Error text stored with a run, written to API logs (the internal-error log in `src/api/server.ts` and the launch outcome log in `src/api/run-routes.ts`), or shown in a sentenza passes through `src/core/redact.ts`. It removes home paths and key-shaped strings, replaces SQL and storage errors with a generic message, and bounds the length.
+- Error text stored with a run, written to API logs (the internal-error log in `src/api/server.ts` and the launch outcome log in `src/api/run-routes.ts`), or shown in a sentenza passes through `src/core/redact.ts`. It removes home paths (from `HOME`, else the OS home directory), key-shaped strings (OpenAI, Anthropic, Gemini and Mistral shapes and bearer tokens) and credentials in URLs, replaces SQL and storage errors with a generic message, and bounds the length. `ChatCompletionClient` redacts a provider's error text the same way before it cuts the excerpt, so no partial key survives the cut.
 
 ## Local API security model
 

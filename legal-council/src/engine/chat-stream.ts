@@ -1,4 +1,5 @@
 import type { UsageBlock } from './chat-usage.js';
+import { redactSecrets } from '../core/redact.js';
 
 // ─── SSE Stream Reader ─────────────────────────────────────────────────────
 // Reads a server-sent-events response body and reassembles the completion from
@@ -111,7 +112,7 @@ function consumeStreamLine(line: string, state: StreamState, label: string): voi
     return;
   }
   if (chunk.error) {
-    const detail = (chunk.error.message ?? 'unknown error')
+    const detail = redactSecrets(chunk.error.message ?? 'unknown error')
       .replace(/\s+/g, ' ')
       .slice(0, ERROR_EXCERPT_CHARS);
     throw new ChatCompletionError(label, `${label} stream error: ${detail}`);

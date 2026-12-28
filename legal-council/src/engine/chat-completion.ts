@@ -20,6 +20,7 @@ import {
   ChatCompletionError,
 } from './chat-stream.js';
 import { FailedCallCost } from './chat-failed-cost.js';
+import { redactSecrets } from '../core/redact.js';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -209,7 +210,9 @@ export class ChatCompletionClient {
           continue;
         }
         const read = await readBoundedText(response, MAX_ERROR_BODY_BYTES).catch(() => undefined);
-        const detail = (read?.text ?? '').replace(/\s+/g, ' ').slice(0, ERROR_EXCERPT_CHARS);
+        const detail = redactSecrets(read?.text ?? '')
+          .replace(/\s+/g, ' ')
+          .slice(0, ERROR_EXCERPT_CHARS);
         throw new ChatCompletionError(
           options.label,
           `${options.label} returned HTTP ${response.status}${detail ? `: ${detail}` : ''}`,

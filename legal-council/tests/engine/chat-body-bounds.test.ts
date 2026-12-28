@@ -85,3 +85,18 @@ describe('ChatCompletionClient body bounds', () => {
     expect(pulled()).toBeLessThan(MiB);
   });
 });
+
+describe('ChatCompletionClient error excerpts', () => {
+  it('redacts a key before cutting the excerpt, so no key prefix survives', async () => {
+    const body = `${'.'.repeat(295)}sk-ant-ABCDEFGH12345678 tail`;
+    const response = new Response(body, { status: 400 });
+    let message = '';
+    try {
+      await clientFor(response).complete('s', 'u');
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain('HTTP 400');
+    expect(message).not.toContain('sk-an');
+  });
+});

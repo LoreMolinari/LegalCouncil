@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { homedir } from 'node:os';
 import { redactForStorage } from '../../src/core/redact.js';
 
 describe('redactForStorage', () => {
@@ -30,5 +31,39 @@ describe('redactForStorage', () => {
 
   it('bounds the length', () => {
     expect(redactForStorage('x'.repeat(1000)).length).toBeLessThanOrEqual(300);
+  });
+});
+
+describe('redactForStorage: more key shapes and the home fallback', () => {
+  it('removes credentials embedded in a URL, keeping the host', () => {
+    const out = redactForStorage('connect to https://admin:s3cret-pass@proxy.example/v1 failed');
+    expect(out).not.toContain('s3cret-pass');
+    expect(out).not.toContain('admin:');
+    expect(out).toContain('proxy.example/v1');
+  });
+
+  it('removes Gemini and Mistral key shapes', () => {
+    const gemini = `AIza${'A1b2C3d4E5'.repeat(3)}xyzQW`;
+    const mistral = 'sk.ml-ABCDEFGH12345678';
+    const out = redactForStorage(`gemini ${gemini} mistral ${mistral}`);
+    expect(out).not.toContain(gemini);
+    expect(out).not.toContain(mistral);
+  });
+
+  it('keeps legal prose and plain URLs', () => {
+    const prose =
+      "Ai sensi dell'art. 2043 c.c., vedi https://www.normattiva.it/uri-res/N2Ls: il convenuto risponde.";
+    expect(redactForStorage(prose)).toBe(prose);
+  });
+
+  it('falls back to the OS home directory when HOME is unset', () => {
+    const saved = process.env.HOME;
+    delete process.env.HOME;
+    try {
+      const home = homedir();
+      expect(redactForStorage(`cannot open ${home}/secret.txt`)).toBe('cannot open ~/secret.txt');
+    } finally {
+      process.env.HOME = saved;
+    }
   });
 });
