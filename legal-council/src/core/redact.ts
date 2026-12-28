@@ -15,7 +15,8 @@ const KEY_PATTERNS: RegExp[] = [
 ];
 
 /** The user part of a URL such as https://user:password@host, which can carry a key. */
-const URL_CREDENTIALS = /([a-z][a-z0-9+.-]*:\/\/)[^\s/?#@]+@/gi;
+// The scheme is bounded and cannot start mid-word, so a long run of letters stays linear.
+const URL_CREDENTIALS = /(?<![a-z0-9+.-])([a-z][a-z0-9+.-]{0,30}:\/\/)[^\s/?#@]+@/gi;
 
 const STORAGE_ERROR = /SQLITE_|SqliteError|constraint failed|no such (table|column)/i;
 

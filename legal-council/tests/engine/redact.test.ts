@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { homedir } from 'node:os';
-import { redactForStorage } from '../../src/core/redact.js';
+import { redactForStorage, redactSecrets } from '../../src/core/redact.js';
 
 describe('redactForStorage', () => {
   it('replaces the home directory and key-shaped strings', () => {
@@ -65,5 +65,21 @@ describe('redactForStorage: more key shapes and the home fallback', () => {
     } finally {
       process.env.HOME = saved;
     }
+  });
+});
+
+describe('redactSecrets on long inputs', () => {
+  it.each([
+    ['letters', 'a'.repeat(64 * 1024)],
+    ['scheme-like text', 'a:'.repeat(32 * 1024)],
+    ['URL prefixes without credentials', 'a://'.repeat(16 * 1024)],
+    ['key prefixes', 'sk-'.repeat(21 * 1024)],
+    ['Gemini prefixes', 'AIza'.repeat(16 * 1024)],
+    ['Mistral prefixes', 'sk.ml-'.repeat(10 * 1024)],
+    ['bearer prefixes', 'Bearer '.repeat(9 * 1024)],
+  ])('stays fast on 64 KiB of %s', (_, text) => {
+    const started = performance.now();
+    redactSecrets(text);
+    expect(performance.now() - started).toBeLessThan(500);
   });
 });
