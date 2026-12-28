@@ -130,6 +130,23 @@ describe('lc room start at a terminal', () => {
     expect(result.stdout).not.toContain('$$');
   });
 
+  it.each([
+    ['--cost-cap', '1,50'],
+    ['--cost-cap', '5abc'],
+    ['--cost-cap', ''],
+    ['--n-runs', '1e1'],
+    ['--n-runs', '0x2'],
+  ])('refuses %s %j before asking for an estimate', async (flag, value) => {
+    const result = await atTerminal(
+      ['start', 'c1', '--procedure', 'civil_ordinary', flag, value],
+      '1.50\n',
+    );
+    expect(result.status).toBe(1);
+    expect(stripAnsi(result.stderr)).toContain(flag);
+    expect(requests.some((r) => r.path.endsWith('/runs/estimate'))).toBe(false);
+    expect(createdRun()).toBe(false);
+  });
+
   it('cancels on a different cap without creating a run or printing an NDJSON terminator', async () => {
     const result = await startC1('57.31\n');
     expect(result.status).toBe(1);

@@ -4,6 +4,7 @@ import type { RunSetup } from '../../services/run-setup.js';
 import type { createRunRecord } from '../../services/run-estimate.js';
 import { formatCostEstimate } from '../format.js';
 import { formatCurrency } from '../utils.js';
+import { parseRunCountFlag, parseUsdFlag } from '../numeric-flags.js';
 
 export interface CreateOptions {
   nRuns?: string;
@@ -22,7 +23,7 @@ export interface CreateOptions {
 export function setupFrom(procedureId: string, options: CreateOptions): RunSetup {
   return {
     procedureId,
-    nRuns: parseInt(options.nRuns ?? '3', 10),
+    nRuns: parseRunCountFlag(options.nRuns ?? '3'),
     profile: {
       fidelity: (options.fidelity ?? 'full') as 'full' | 'compressed',
       medium: (options.medium ?? 'both') as 'written' | 'oral' | 'both',
@@ -31,7 +32,7 @@ export function setupFrom(procedureId: string, options: CreateOptions): RunSetup
       length: (options.length ?? 'standard') as 'concise' | 'standard' | 'detailed',
     },
     axes: options.axes ? JSON.parse(options.axes) : undefined,
-    capUsd: options.costCap ? parseFloat(options.costCap) : undefined,
+    capUsd: options.costCap !== undefined ? parseUsdFlag('--cost-cap', options.costCap) : undefined,
   };
 }
 

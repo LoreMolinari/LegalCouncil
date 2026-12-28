@@ -31,6 +31,7 @@ import {
 } from './http.js';
 import { followRun } from './follow.js';
 import { escapeControl } from '../format.js';
+import { isPlainDecimal, parseRunCountFlag, parseUsdFlag } from '../numeric-flags.js';
 import { launchDestinationFor, type LaunchDestination } from '../../services/run-launch.js';
 
 interface StartOpts {
@@ -110,7 +111,7 @@ function promptCap(): Promise<string | null> {
 async function readConfirmedCap(mode: OutputMode, expectedCap: number): Promise<void> {
   const typedCap = await promptCap();
   // Compare amounts, not strings: the summary shows the cap with two decimals.
-  if (typedCap === null || !/^\d+(\.\d+)?$/.test(typedCap) || Number(typedCap) !== expectedCap) {
+  if (typedCap === null || !isPlainDecimal(typedCap) || Number(typedCap) !== expectedCap) {
     printLines(mode, [
       typedCap === null ? 'No answer. Launch cancelled.' : 'Input did not match. Launch cancelled.',
     ]);
@@ -139,7 +140,7 @@ async function confirmLaunch(
       procedure_id: opts.procedure,
       n_runs: nRuns,
     };
-    if (opts.costCap) body.cost_cap_usd = Number(opts.costCap);
+    if (opts.costCap !== undefined) body.cost_cap_usd = parseUsdFlag('--cost-cap', opts.costCap);
     ({ estimate } = await estimateRun(baseUrl, caseId, body, token));
   } catch (err) {
     fail(mode, err);
@@ -154,7 +155,7 @@ async function confirmLaunch(
     `Est. cost:     $${estimate.cost_estimate_usd.toFixed(2)}`,
     `Per run:       $${estimate.cost_per_run_usd.toFixed(2)}`,
     `Suggested cap: $${estimate.suggested_cap_usd.toFixed(2)}`,
-    `Your cap:      ${opts.costCap ? `$${opts.costCap}` : `$${estimate.suggested_cap_usd.toFixed(2)}`}`,
+    `Your cap:      ${opts.costCap !== undefined ? `$${opts.costCap}` : `$${estimate.suggested_cap_usd.toFixed(2)}`}`,
     `Provider:      ${escapeControl(destination.provider)}`,
     `Model:         ${escapeControl(destination.model)}`,
     `Endpoint:      ${escapeControl(destination.baseUrl || '(none, offline mock)')}`,
@@ -321,8 +322,14 @@ async function startAction(caseId: string, opts: StartOpts, program: Command): P
 
   const { token, baseUrl } = await verifiedToken(opts.api, mode);
 
-  const nRuns = Number(opts.nRuns);
-  if (!Number.isInteger(nRuns) || nRuns < 1 || nRuns > 10) {
+  let nRuns = 0;
+  try {
+    nRuns = parseRunCountFlag(opts.nRuns);
+    if (opts.costCap !== undefined) parseUsdFlag('--cost-cap', opts.costCap);
+  } catch (err) {
+    fail(mode, err);
+  }
+  if (nRuns < 1 || nRuns > 10) {
     fail(mode, new Error(`--n-runs must be between 1 and 10 (got ${opts.nRuns}).`));
   }
 

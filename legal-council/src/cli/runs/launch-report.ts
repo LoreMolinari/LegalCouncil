@@ -10,6 +10,7 @@ import { needsDisclaimerShow, showDisclaimer, markDisclaimerShown } from '../dis
 import { emitEvent, printLines, type OutputMode } from '../output.js';
 import { escapeControl, formatCostEstimate } from '../format.js';
 import { formatCurrency } from '../utils.js';
+import { parseUsdFlag } from '../numeric-flags.js';
 
 export interface RunLaunchOptions {
   cap?: string;
@@ -113,7 +114,7 @@ export async function launchRun(
   // One registry per invocation: this process is the only launch owner the command knows about.
   const registry = new LaunchRegistry();
   const run = runReads.getRunView(db, runId, registry);
-  const cap = options.cap ? parseFloat(options.cap) : run.cost_cap_usd;
+  const cap = options.cap !== undefined ? parseUsdFlag('--cap', options.cap) : run.cost_cap_usd;
 
   if (!options.yes) {
     const provider = readConfig(db).default_provider.value;
