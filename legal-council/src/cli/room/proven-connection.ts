@@ -55,20 +55,41 @@ interface Slot {
 
 const HEALTH_TIMEOUT_MS = 5000;
 const MAX_HEALTH_BYTES = 64 * 1024;
+// A stop request waits behind the request in flight, so a stalled answer must end.
+const REQUEST_TIMEOUT_MS = 30_000;
+const MAX_RESPONSE_BYTES = 32 * 1024 * 1024;
 // Node's server drops an idle keep-alive socket after 5s; an older socket is replaced rather
 // than raced against that close.
 const REUSE_IDLE_MS = 2000;
 
 const slots = new Map<string, Slot>();
 
-/** Send one request on `socket` and read the whole answer. Never follows a redirect. */
+/** The peer answered, but not with HTTP or not within the size limit. */
+class InvalidAnswerError extends Error {}
+
+/** True when the peer sent an answer that is not valid HTTP or is too large. */
+function isInvalidAnswer(err: unknown): boolean {
+  if (err instanceof InvalidAnswerError) return true;
+  const code = (err as NodeJS.ErrnoException | undefined)?.code;
+  return typeof code === 'string' && code.startsWith('HPE_');
+}
+
+/**
+ * Send one request on `socket` and read the whole answer. Never follows a redirect. The deadline
+ * is wall-clock: an idle timeout restarts with every byte, so a dripping answer would never end.
+ */
 function exchange(
   socket: Socket,
   host: string,
   req: ProvenRequest,
-  limits: { maxBytes?: number; timeoutMs?: number } = {},
+  limits: { maxBytes: number; timeoutMs: number },
 ): Promise<RawResponse> {
   return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => outgoing.destroy(new Error('timed out')), limits.timeoutMs);
+    const fail = (err: unknown) => {
+      clearTimeout(timer);
+      reject(err);
+    };
     // No `agent`: with `agent: false` Node ignores createConnection and dials a fresh socket.
     const outgoing = request(
       {
@@ -83,22 +104,24 @@ function exchange(
           outgoing.destroy(new Error('answer arrived on another connection'));
           return;
         }
-        let text = '';
-        res.setEncoding('utf8');
-        res.on('data', (chunk: string) => {
-          text += chunk;
-          if (limits.maxBytes !== undefined && text.length > limits.maxBytes) {
-            outgoing.destroy(new Error('answer too large'));
+        const chunks: Buffer[] = [];
+        let bytes = 0;
+        res.on('data', (chunk: Buffer) => {
+          bytes += chunk.length;
+          if (bytes > limits.maxBytes) {
+            outgoing.destroy(new InvalidAnswerError('answer too large'));
+            return;
           }
+          chunks.push(chunk);
         });
-        res.on('end', () => resolve({ status: res.statusCode ?? 0, text }));
-        res.on('error', reject);
+        res.on('end', () => {
+          clearTimeout(timer);
+          resolve({ status: res.statusCode ?? 0, text: Buffer.concat(chunks).toString('utf8') });
+        });
+        res.on('error', fail);
       },
     );
-    if (limits.timeoutMs !== undefined) {
-      outgoing.setTimeout(limits.timeoutMs, () => outgoing.destroy(new Error('timed out')));
-    }
-    outgoing.on('error', reject);
+    outgoing.on('error', fail);
     outgoing.end(req.body);
   });
 }
@@ -143,13 +166,21 @@ async function openProven(baseUrl: string, token: string): Promise<ProvenSocket>
   const challenge = randomBytes(32).toString('hex');
   try {
     socket = await dial(url.hostname.replace(/^\[(.*)\]$/, '$1'), Number(url.port || 80));
+  } catch {
+    throw new ServerUnreachableError(baseUrl);
+  }
+  try {
     answer = await exchange(
       socket,
       url.host,
       { method: 'GET', path: `/api/v1/health?challenge=${challenge}`, headers: {} },
       { maxBytes: MAX_HEALTH_BYTES, timeoutMs: HEALTH_TIMEOUT_MS },
     );
-  } catch {
+  } catch (err) {
+    socket.destroy();
+    // A timeout or reset is a busy or restarting server; following goes on. Only an answer that is
+    // not HTTP or is too large counts against the listener.
+    if (isInvalidAnswer(err)) throw new ServerUnverifiedError(baseUrl);
     throw new ServerUnreachableError(baseUrl);
   }
   if (socket.destroyed || !provesToken(answer, socket, token, challenge)) {
@@ -190,6 +221,11 @@ function adopt(slot: Slot, conn: ProvenSocket): ProvenSocket {
   conn.socket.once('close', () => {
     if (slot.conn === conn) slot.conn = undefined;
   });
+  // An idle socket can be reset by the server. Without a listener that error ends the process;
+  // the socket then closes and the next request proves a new one.
+  conn.socket.on('error', () => {
+    if (slot.conn === conn) slot.conn = undefined;
+  });
   return conn;
 }
 
@@ -226,7 +262,10 @@ export function sendProven(
     const conn = await provenSocket(slot, baseUrl, token);
     conn.socket.ref();
     try {
-      return await exchange(conn.socket, new URL(baseUrl).host, req);
+      return await exchange(conn.socket, new URL(baseUrl).host, req, {
+        maxBytes: MAX_RESPONSE_BYTES,
+        timeoutMs: REQUEST_TIMEOUT_MS,
+      });
     } catch (err) {
       conn.socket.destroy();
       throw err;

@@ -49,6 +49,8 @@ node dist/cli/index.js room attach "$run_id" --ndjson
 
 Attaching does not start a run. To start and follow one, use `room start` in an interactive terminal. Review the cost prompt before confirming. The first Ctrl+C requests a stop. Press Ctrl+C again to detach.
 
+Each request to the server must answer within 30 seconds and 32 MB, and the health check within 5 seconds and 64 KB. A request that runs over fails, so a stalled answer cannot hold back a stop request queued behind it. Following retries a failed poll. If the server does not answer the health check in time or closes the connection, `room` reports that it cannot reach the server. If the program on the port answers with something other than HTTP, or with an answer that is too large, `room` reports that the server did not prove it holds the token, and stops.
+
 ```bash
 node dist/cli/index.js room start "$case_id" --procedure civil_ordinary --n-runs 1
 ```
