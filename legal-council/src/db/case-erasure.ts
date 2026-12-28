@@ -16,6 +16,7 @@
 import type Database from 'better-sqlite3';
 import { LegacyIsolationError } from '../types/legacy-isolation-error.js';
 import { clearErasureResidue } from './case-erasure-residue.js';
+import { hasDurableRootsTable } from './legacy-durable-recovery.js';
 import { claimStrictV2Execution } from './strict-v2-execution-claim.js';
 import {
   hasPrototypeStrictRecords,
@@ -256,14 +257,28 @@ function hasAdoptedRun(db: Database.Database, runIds: readonly string[]): boolea
     .get(runs, runs);
 }
 
+/**
+ * A running run of the case. Prototype durable recovery errors a dead root and quiesces its claim
+ * but leaves its children as they were, as evidence; such a child has no worker and is ignored.
+ */
+function hasRunningRun(db: Database.Database, caseId: string): boolean {
+  const recovered = hasDurableRootsTable(db)
+    ? `AND NOT EXISTS (SELECT 1 FROM main.runs p JOIN main.durable_roots d ON d.root_run_id = p.id
+         WHERE p.id = r.parent_run_id AND p.parent_run_id IS NULL AND d.quiesced = 1
+           AND p.status IN ('completed', 'stopped', 'stopped_at_cap', 'errored'))`
+    : '';
+  return !!db
+    .prepare(`SELECT 1 FROM main.runs r WHERE r.case_id = ? AND r.status = 'running' ${recovered}`)
+    .get(caseId);
+}
+
 function hasLiveRun(
   db: Database.Database,
   caseId: string,
   runIds: readonly string[],
   targets: readonly ErasureTarget[],
 ): boolean {
-  if (db.prepare("SELECT 1 FROM runs WHERE case_id = ? AND status = 'running'").get(caseId))
-    return true;
+  if (hasRunningRun(db, caseId)) return true;
   if (!targets.some((target) => target.table === 'strict_v2_attempts')) return false;
   return !!db
     .prepare(

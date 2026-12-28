@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyMigrations } from '../../src/db/migrations.js';
 import { applyDurableSchema } from '../../src/db/durable-schema.js';
+import { eraseCase } from '../../src/db/case-erasure.js';
 import {
   markDurableOrphaned,
   observeDurableRecovery,
@@ -214,5 +215,34 @@ describe('durable-aware recovery', () => {
       first.close();
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('erases a recovered case without touching the children it preserved', () => {
+    setup(db);
+    start(db);
+    dead();
+    expect(recover(db)).toBe(1);
+    const childStatus = () => db.prepare("SELECT status FROM runs WHERE id = 'c2'").pluck().get();
+    expect(childStatus()).toBe('running');
+
+    // Not while the claim is still active, or while the root itself runs.
+    db.exec('UPDATE durable_roots SET quiesced = 0');
+    expect(eraseCase(db, 'case')).toBe('active');
+    db.exec(
+      "UPDATE durable_roots SET quiesced = 1; UPDATE runs SET status = 'running' WHERE id = 'root'",
+    );
+    expect(eraseCase(db, 'case')).toBe('active');
+    db.exec("UPDATE runs SET status = 'errored' WHERE id = 'root'");
+    expect(childStatus()).toBe('running');
+
+    expect(eraseCase(db, 'case')).toBe('erased');
+    expect(db.prepare("SELECT COUNT(*) FROM runs WHERE case_id = 'case'").pluck().get()).toBe(0);
+  });
+
+  it('still refuses a running child whose root has no durable record', () => {
+    setup(db);
+    db.exec(`UPDATE runs SET status = 'errored' WHERE id = 'root';
+      INSERT INTO runs (id, case_id, parent_run_id, status) VALUES ('c2', 'case', 'root', 'running')`);
+    expect(eraseCase(db, 'case')).toBe('active');
   });
 });
