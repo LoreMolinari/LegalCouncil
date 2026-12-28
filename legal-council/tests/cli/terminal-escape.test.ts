@@ -6,6 +6,7 @@ import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { closeDb, openDb } from '../../src/db/connection.js';
 import { insightShowLines, keyListLines } from '../../src/cli/render.js';
+import { escapeMarkdown } from '../../src/services/markdown.js';
 import { launchErrorLine, outcomeLine } from '../../src/cli/runs/launch-report.js';
 import { creationLines } from '../../src/cli/runs/create-report.js';
 import { seedCase, seedRun } from '../core/insights/fixtures.js';
@@ -102,12 +103,17 @@ describe('terminal escape injection', () => {
       const stdout = await cli('runs', 'export', RUN, format);
       expect(stdout.status, stdout.stderr).toBe(0);
       expectInert(stdout.stdout);
-      expect(stdout.stdout).toContain('\\u{001b}[2A\tfine');
+      // Markdown also escapes the bracket, so the visible text differs between the formats.
+      expect(stdout.stdout).toContain(
+        format === 'md' ? '\\u{001b}\\[2A\tfine' : '\\u{001b}[2A\tfine',
+      );
 
       const path = join(home, `export.${format}`);
       const written = await cli('runs', 'export', RUN, format, '--output', path);
       expect(written.status, written.stderr).toBe(0);
-      expect(readFileSync(path, 'utf8')).toContain(HOSTILE);
+      expect(readFileSync(path, 'utf8')).toContain(
+        format === 'md' ? escapeMarkdown(HOSTILE) : HOSTILE,
+      );
     },
   );
 
@@ -137,7 +143,9 @@ describe('terminal escape injection', () => {
     for (const format of ['md', 'txt']) {
       const result = await cli('insights', 'export', 'escape-runs-case', format);
       expect(result.status, result.stderr).toBe(0);
-      expect(result.stdout).toContain('Forza\\u{001b}]52');
+      expect(result.stdout).toContain(
+        format === 'md' ? 'Forza\\u{001b}\\]52' : 'Forza\\u{001b}]52',
+      );
       expectInert(result.stdout);
     }
   });
