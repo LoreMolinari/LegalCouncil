@@ -94,6 +94,29 @@ describe('Key handling', () => {
     else process.env.LITELLM_API_KEY = savedLiteLLMKey;
   });
 
+  it.each([
+    ['a line break', 'sk-abcd\r\nEFGHSECRET'],
+    ['a space', 'sk-abcd EFGHSECRET'],
+    ['a non-ASCII character', 'sk-abcd\u00e9EFGHSECRET'],
+    ['more than 1024 characters', `sk-${'EFGHSECRET'.repeat(120)}`],
+  ])('refuses a key with %s before the keychain write, without quoting it', async (_, key) => {
+    const set = vi.spyOn(memoryStore, 'set');
+    const failure = await storeProviderKey(db, 'openai', key).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ServiceError);
+    expect((failure as ServiceError).code).toBe('validation');
+    expect((failure as Error).message).not.toContain('EFGHSECRET');
+    expect(set).not.toHaveBeenCalled();
+    expect(getApiKeyByProvider(db, 'openai')).toBeUndefined();
+  });
+
+  it('refuses a label longer than 200 characters', async () => {
+    const set = vi.spyOn(memoryStore, 'set');
+    await expect(
+      storeProviderKey(db, 'litellm', 'sk-proxy-label', 'x'.repeat(201)),
+    ).rejects.toMatchObject({ code: 'validation' });
+    expect(set).not.toHaveBeenCalled();
+  });
+
   it('reports whether the keychain holds a key, without returning it', async () => {
     expect(await hasStoredKey('litellm')).toBe(false);
     await storeProviderKey(db, 'litellm', 'sk-proxy-presence');

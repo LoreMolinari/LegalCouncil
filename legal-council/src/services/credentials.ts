@@ -50,6 +50,36 @@ export function providerWorkerEnvironment(provider: LaunchProvider): NodeJS.Proc
   return environment;
 }
 
+/** Longest key accepted; provider keys are far shorter. */
+const MAX_KEY_LENGTH = 1024;
+const MAX_LABEL_LENGTH = 200;
+// A key goes into an Authorization header: a space or line break would split it, and fetch then
+// quotes the rest of the key in its error text. Printable ASCII without spaces only.
+const KEY_CHARACTERS = /^[\x21-\x7e]+$/;
+
+/** Why a key cannot be sent, without quoting it; null when it can. */
+function keyShapeProblem(key: string): string | null {
+  if (key.length > MAX_KEY_LENGTH) return `it is longer than ${MAX_KEY_LENGTH} characters`;
+  if (!KEY_CHARACTERS.test(key)) return 'it must be printable ASCII with no spaces or line breaks';
+  return null;
+}
+
+/**
+ * A provider's key from the environment, for a call. A key that cannot go into a header is refused
+ * with a precondition error that does not quote it.
+ */
+export function environmentKeyForCall(provider: string): string | undefined {
+  const key = environmentKey(provider);
+  const problem = key === undefined ? null : keyShapeProblem(key);
+  if (problem) {
+    throw new ServiceError(
+      'precondition',
+      `The ${provider} key in ${ENV_NAMES[provider]} is not usable: ${problem}. Fix the variable, or store the key again with lc keys set ${provider}.`,
+    );
+  }
+  return key;
+}
+
 /** A named environment variable (the `env:NAME` key input), if set. */
 export function environmentValue(name: string): string | undefined {
   return process.env[name] || undefined;
@@ -163,6 +193,14 @@ export async function storeProviderKey(
   }
   const trimmed = key.trim();
   if (!trimmed) throw new ServiceError('validation', 'The key is empty');
+  const shape = keyShapeProblem(trimmed);
+  if (shape) throw new ServiceError('validation', `Key validation failed: ${shape}.`);
+  if (label !== undefined && label.length > MAX_LABEL_LENGTH) {
+    throw new ServiceError(
+      'validation',
+      `The label must be at most ${MAX_LABEL_LENGTH} characters`,
+    );
+  }
   const problem = validateKeyFormat(provider, trimmed);
   if (problem) throw new ServiceError('validation', `Key validation failed: ${problem}`);
   try {

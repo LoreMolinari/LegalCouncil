@@ -7,7 +7,10 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } 
 import type Database from 'better-sqlite3';
 import { openTestDb, closeDb } from '../../src/db/index.js';
 import { setConfigValue } from '../../src/services/settings.js';
-import { draftingTargetFromSettings } from '../../src/services/run-providers.js';
+import {
+  draftingTargetFromSettings,
+  providerFromSettings,
+} from '../../src/services/run-providers.js';
 import { ExtractionProvider } from '../../src/services/drafting-provider.js';
 
 const ENV = [
@@ -61,6 +64,25 @@ describe('draftingTargetFromSettings', () => {
     expect(target).toHaveProperty('apiKey', 'sk-env');
     expect(target.model).toBe('test-model');
   });
+
+  it.each(['openai', 'litellm'])(
+    'refuses a %s environment key that cannot go into a header, without quoting it',
+    async (provider) => {
+      setConfigValue(db, 'default_provider', provider);
+      process.env[provider === 'openai' ? 'OPENAI_API_KEY' : 'LITELLM_API_KEY'] =
+        'sk-abcd\r\nEFGHSECRET';
+      const failure = await draftingTargetFromSettings(db).catch((error: unknown) => error);
+      expect(failure).toMatchObject({ code: 'precondition' });
+      expect((failure as Error).message).not.toContain('EFGHSECRET');
+      expect((failure as Error).message).not.toContain('sk-abcd');
+      process.env.LC_CONFIG_DEFAULT_PROVIDER = provider;
+      try {
+        expect(() => providerFromSettings(db)).toThrow(/not usable/);
+      } finally {
+        delete process.env.LC_CONFIG_DEFAULT_PROVIDER;
+      }
+    },
+  );
 
   it('takes the model from LEGAL_COUNCIL_MODEL when it is set', async () => {
     process.env.OPENAI_API_KEY = 'sk-env';

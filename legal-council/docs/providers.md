@@ -19,6 +19,8 @@ node dist/cli/index.js config set default_model claude-sonnet-5-5
 node dist/cli/index.js keys set anthropic
 ```
 
+A key must be printable ASCII with no spaces or line breaks, at most 1024 characters, and a label at most 200 characters. A key in `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` or `LITELLM_API_KEY` that breaks this rule is refused before AI drafting or a run uses it, and the error does not quote it.
+
 Do not pass a raw key as a command argument. If the keychain is unavailable, supply the provider's environment variable for the session. Use `node dist/cli/index.js config show` to check the active settings.
 
 ## Confirm disclosure for AI drafting

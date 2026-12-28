@@ -4,7 +4,11 @@
  * defaults are decided here and nowhere else.
  */
 
-import { ENV_NAMES, environmentKey, loadProviderKeysIntoEnvironment } from './credentials.js';
+import {
+  ENV_NAMES,
+  environmentKeyForCall,
+  loadProviderKeysIntoEnvironment,
+} from './credentials.js';
 import {
   effectiveDraftingModel,
   readConfig,
@@ -108,7 +112,7 @@ export async function draftingTargetFromSettings(
     );
   }
   await primeProviderKeys(db, provider, log);
-  const apiKey = environmentKey(provider);
+  const apiKey = environmentKeyForCall(provider);
   if (!apiKey && provider !== 'litellm') {
     throw new ServiceError(
       'precondition',
@@ -183,7 +187,7 @@ function litellmModel(
     baseUrl,
     model,
     // Optional: a proxy started without a master key accepts unauthenticated requests.
-    apiKey: environmentKey('litellm'),
+    apiKey: environmentKeyForCall('litellm'),
     maxTokens,
     timeoutMs: PROVIDER_CALL_TIMEOUT_MS,
     // A redirect would resend the key and the case text to another URL.
@@ -208,7 +212,7 @@ function directModel(
       `Runs can use openai, anthropic, litellm or mock; the selected provider is "${provider}". Change it in Settings.`,
     );
   }
-  const apiKey = environmentKey(provider);
+  const apiKey = environmentKeyForCall(provider);
   if (!apiKey) {
     throw new ServiceError(
       'precondition',
