@@ -442,6 +442,27 @@ describe('providerFromSettings', () => {
     }
   });
 
+  it('builds run providers that refuse redirects instead of resending the key', async () => {
+    const inits: RequestInit[] = [];
+    vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+      inits.push(init);
+      return new Response('refused', { status: 400 });
+    });
+    try {
+      setConfigValue(db, 'default_provider', 'litellm');
+      setConfigValue(db, 'default_model', 'team-gpt');
+      setConfigValue(db, 'litellm_base_url', 'http://localhost:4000');
+      await expect(providerFromSettings(db).callAgent(PARAMS)).rejects.toThrow();
+      process.env.OPENAI_API_KEY = 'sk-test';
+      setConfigValue(db, 'default_provider', 'openai');
+      await expect(providerFromSettings(db).callAgent(PARAMS)).rejects.toThrow();
+      expect(inits.length).toBeGreaterThan(0);
+      expect(inits.every((init) => init.redirect === 'error')).toBe(true);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('applies the catalogue request defaults of the selected model: budget and body extras', async () => {
     const entry: ModelEntry = {
       id: 'sovereign-test-model',

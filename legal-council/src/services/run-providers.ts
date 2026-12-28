@@ -186,6 +186,8 @@ function litellmModel(
     apiKey: environmentKey('litellm'),
     maxTokens,
     timeoutMs: PROVIDER_CALL_TIMEOUT_MS,
+    // A redirect would resend the key and the case text to another URL.
+    rejectRedirects: true,
     // Streaming survives proxies that cut a long silent non-streaming call (an empty
     // HTTP 502 at about four minutes); the proxy still reports usage in the stream.
     stream: true,
@@ -220,6 +222,8 @@ function directModel(
     apiKey,
     maxTokens,
     timeoutMs: PROVIDER_CALL_TIMEOUT_MS,
+    // A redirect would resend the key and the case text to another URL.
+    rejectRedirects: true,
     // Current OpenAI models reject max_tokens.
     maxTokensField: provider === 'openai' ? 'max_completion_tokens' : 'max_tokens',
     stream: true,

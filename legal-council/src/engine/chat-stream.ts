@@ -36,6 +36,46 @@ export class ChatCompletionError extends Error {
 
 const ERROR_EXCERPT_CHARS = 300;
 
+/** The most bytes of one completion the client reads, as a JSON body or as a stream. */
+const MAX_COMPLETION_BODY_BYTES = 16 * 1024 * 1024;
+
+function tooLarge(label: string): ChatCompletionError {
+  return new ChatCompletionError(label, `${label} returned a response larger than 16 MiB`);
+}
+
+/**
+ * Read at most `limit` bytes of a body as text, then cancel the rest. `truncated` says whether the
+ * body was longer, so a caller can refuse it instead of holding an unbounded body in memory.
+ */
+export async function readBoundedText(
+  response: Response,
+  limit: number,
+): Promise<{ text: string; truncated: boolean }> {
+  if (!response.body) return { text: '', truncated: false };
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let text = '';
+  let read = 0;
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) return { text: text + decoder.decode(), truncated: false };
+    if (value.byteLength > limit - read) {
+      text += decoder.decode(value.subarray(0, limit - read));
+      await reader.cancel().catch(() => {});
+      return { text, truncated: true };
+    }
+    read += value.byteLength;
+    text += decoder.decode(value, { stream: true });
+  }
+}
+
+/** A JSON completion body, refused when it is larger than MAX_COMPLETION_BODY_BYTES. */
+export async function readCompletionJson(response: Response, label: string): Promise<unknown> {
+  const { text, truncated } = await readBoundedText(response, MAX_COMPLETION_BODY_BYTES);
+  if (truncated) throw tooLarge(label);
+  return JSON.parse(text);
+}
+
 /** A parsed chat-completions stream chunk. */
 interface StreamChunk {
   choices?: Array<{ delta?: { content?: string | null }; finish_reason?: string | null }>;
@@ -97,6 +137,7 @@ export async function readStreamBody(response: Response, label: string): Promise
   const parts: string[] = [];
   let buffer = '';
   const state: StreamState = { parts, finishReason: null, sawDone: false };
+  let received = 0;
 
   // The endpoint may split a UTF-8 code point or an SSE line across reads.
   // Keep undecoded bytes in TextDecoder and incomplete text in `buffer`.
@@ -113,6 +154,11 @@ export async function readStreamBody(response: Response, label: string): Promise
     for (;;) {
       const { value, done } = await reader.read();
       if (done) break;
+      received += value.byteLength;
+      if (received > MAX_COMPLETION_BODY_BYTES) {
+        await reader.cancel().catch(() => {});
+        throw tooLarge(label);
+      }
       buffer += decoder.decode(value, { stream: true });
       let newline = buffer.indexOf('\n');
       while (newline !== -1) {

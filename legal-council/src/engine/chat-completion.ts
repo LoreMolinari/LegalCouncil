@@ -13,13 +13,20 @@ export { ChatCompletionError } from './chat-stream.js';
 
 import { calculateCallCost } from './providers/cost.js';
 import { normalizeUsage, presentUsage, type UsageBlock } from './chat-usage.js';
-import { readStreamBody, ChatCompletionError } from './chat-stream.js';
+import {
+  readBoundedText,
+  readCompletionJson,
+  readStreamBody,
+  ChatCompletionError,
+} from './chat-stream.js';
 import { FailedCallCost } from './chat-failed-cost.js';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const DEFAULT_TIMEOUT_MS = 10 * 60_000;
 const ERROR_EXCERPT_CHARS = 300;
+/** The most bytes of an error body read to build its excerpt. */
+const MAX_ERROR_BODY_BYTES = 64 * 1024;
 /** Default retries per call, applied to network errors, 429 and 5xx before any body is read. */
 const DEFAULT_MAX_RETRIES = 3;
 /** Default base of the exponential backoff (doubled, with full jitter, each retry). */
@@ -201,9 +208,8 @@ export class ChatCompletionClient {
           );
           continue;
         }
-        const detail = (await response.text().catch(() => ''))
-          .replace(/\s+/g, ' ')
-          .slice(0, ERROR_EXCERPT_CHARS);
+        const read = await readBoundedText(response, MAX_ERROR_BODY_BYTES).catch(() => undefined);
+        const detail = (read?.text ?? '').replace(/\s+/g, ' ').slice(0, ERROR_EXCERPT_CHARS);
         throw new ChatCompletionError(
           options.label,
           `${options.label} returned HTTP ${response.status}${detail ? `: ${detail}` : ''}`,
@@ -274,7 +280,7 @@ export class ChatCompletionClient {
     user: string,
     pricingDate: string,
   ): Promise<ChatCompletionResult> {
-    const body = (await response.json()) as CompletionBody;
+    const body = (await readCompletionJson(response, this.options.label)) as CompletionBody;
     const choice = body.choices?.[0];
     const content = choice?.message?.content;
     if (typeof content !== 'string' || content.trim() === '') {
