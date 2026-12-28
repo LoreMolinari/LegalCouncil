@@ -3,6 +3,7 @@
  * terminal it shows them and refuses. The mock provider keeps every launch offline.
  */
 
+import Database from 'better-sqlite3';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
@@ -91,6 +92,16 @@ describe('runs launch without --yes and without a terminal', () => {
     expect(result.status).toBe(1);
     const warning = /WARNING: Estimated cost \$(\d+\.\d+)/.exec(stripAnsi(result.stdout));
     expect(Number(warning?.[1]), result.stdout + result.stderr).toBeGreaterThan(0);
+  });
+
+  it('uses the --cap value, not a stored cap that is out of range', async () => {
+    const runId = await newRun();
+    const db = new Database(join(home, '.legal-council', 'legal-council.db'));
+    db.prepare('UPDATE runs SET cost_cap_usd = 99999999 WHERE id = ?').run(runId);
+    db.close();
+    const result = await runCli(['runs', 'launch', runId, '--cap', '5'], { home });
+    expect(stripAnsi(result.stdout)).toContain('Hard cap: $5.00');
+    expect(stderrText(result)).toMatch(/needs a terminal/);
   });
 
   it('emits no run_started event in NDJSON mode', async () => {

@@ -98,7 +98,7 @@ async function confirmLaunch(
   }
   const destination = currentLaunchDestination(db);
   // Price the provider and model configured now; they may differ from those at creation.
-  const estimate = run.status === 'pending' ? estimatePendingRun(db, run.id) : run;
+  const estimate = run.status === 'pending' ? estimatePendingRun(db, run.id, cap) : run;
   printLines(mode, confirmationLines(estimate, cap, destination));
   const interactive = mode === 'human' && process.stdin.isTTY && process.stdout.isTTY;
   if (!interactive) {

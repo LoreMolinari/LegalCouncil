@@ -190,7 +190,11 @@ export function estimateRun(db: Database.Database, caseId: string, setup: RunSet
   return prepareSetup(db, caseId, setup).estimate;
 }
 
-export function estimatePendingRun(db: Database.Database, runId: string): RunEstimate {
+export function estimatePendingRun(
+  db: Database.Database,
+  runId: string,
+  capUsd?: number,
+): RunEstimate {
   const run = getRunById(db, runId);
   if (!run) throw new ServiceError('not_found', `Run not found: ${runId}`);
   if (run.parent_run_id !== null || run.status !== 'pending')
@@ -203,7 +207,7 @@ export function estimatePendingRun(db: Database.Database, runId: string): RunEst
       nRuns: run.n_runs,
       profile: parseStoredProfile(runId, run.profile_json),
       axes: parseStoredRunJson(runId, 'axes', run.axes_json) as RunSetup['axes'],
-      capUsd: run.cost_cap_usd,
+      capUsd: capUsd ?? run.cost_cap_usd,
     },
     true,
   ).estimate;
