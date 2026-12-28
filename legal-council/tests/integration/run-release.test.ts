@@ -280,6 +280,19 @@ describe('waiting for the run to be quiet', () => {
     expect(() => release(now + 6 * MINUTE)).toThrow(/noted/);
     release(now + 11 * MINUTE);
   });
+
+  it('leaves no note behind when the run ends another way and its case is deleted', () => {
+    fixture(releaseWorker, 'fixture-open', 'future');
+    expect(() => release()).toThrow(/noted/);
+    const notes = () =>
+      db.prepare("SELECT key FROM app_state WHERE key LIKE 'run_release.%'").pluck().all();
+    expect(notes()).toHaveLength(1);
+    db.exec(
+      "UPDATE runs SET status = 'errored'; UPDATE strict_v2_attempts SET state = 'orphaned', ended_at = started_at",
+    );
+    expect(eraseCase(db, 'case')).toBe('erased');
+    expect(notes()).toEqual([]);
+  });
 });
 
 describe('crashes and races', () => {

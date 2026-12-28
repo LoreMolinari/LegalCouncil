@@ -16,6 +16,7 @@
 import type Database from 'better-sqlite3';
 import { LegacyIsolationError } from '../types/legacy-isolation-error.js';
 import { clearErasureResidue } from './case-erasure-residue.js';
+import { forgetReleaseActivity } from './run-release-activity.js';
 import { hasRunningRun } from './runs.js';
 import {
   hasPrototypeStrictRecords,
@@ -97,6 +98,7 @@ function eraseInTransaction(
   if (!db.memory && roots.some((root) => !claimed.has(root))) return 'active';
   beforeDelete();
   deleteRows(db, caseId, runIds, targets);
+  for (const runId of runIds) forgetReleaseActivity(db, runId);
   return 'erased';
 }
 
