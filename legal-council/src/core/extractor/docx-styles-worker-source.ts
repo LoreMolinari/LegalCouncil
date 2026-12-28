@@ -10,6 +10,10 @@
  * - Of two styles with one id, the first counts.
  * - Word ignores the content of the styles named in EMPTY_STYLES.
  *
+ * The styles also give the colour, size and shading of text (see docx-appearance-worker-source.ts).
+ * Shading that a table style gives to some cells only, such as a header row, is listed on its own:
+ * which cells get it is not worked out.
+ *
  * Expects `parseStringPromise` from xml2js and the helpers of docx-worker-source.ts in scope.
  */
 export const DOCX_STYLES_SOURCE = String.raw`
@@ -17,7 +21,31 @@ const EMPTY_STYLES = new Set(['NoList', 'DefaultParagraphFont', 'TableNormal']);
 
 // What run properties set. A name that is undefined is not set at this level.
 function runFormat(rPr) {
-  return { hidden: switchValue(wordChild(rPr, 'vanish')) };
+  return {
+    hidden: switchValue(wordChild(rPr, 'vanish')),
+    color: textColor(wordChild(rPr, 'color')),
+    points: fontPoints(wordChild(rPr, 'sz')),
+    highlight: highlightColor(wordChild(rPr, 'highlight')),
+    shade: shadeColor(wordChild(rPr, 'shd')),
+  };
+}
+
+// The shading of the element with these properties (w:pPr, w:tcPr or w:tblPr).
+function shadeOf(node, properties) {
+  return shadeColor(wordChild(wordChild(node, properties), 'shd'));
+}
+
+function styleFormat(node) {
+  const partShades = (node.$$ || [])
+    .filter((child) => wordName(child) === 'tblStylePr')
+    .map((part) => shadeOf(part, 'tcPr'))
+    .filter(Boolean);
+  return {
+    ...runFormat(wordChild(node, 'rPr')),
+    paragraphShade: shadeOf(node, 'pPr'),
+    tableShade: shadeOf(node, 'tcPr') ?? shadeOf(node, 'tblPr'),
+    partShades: partShades.length > 0 ? partShades : undefined,
+  };
 }
 
 function readStyle(node) {
@@ -26,7 +54,7 @@ function readStyle(node) {
     id,
     type: wordAttribute(node, 'type') ?? 'paragraph',
     basedOn: wordAttribute(wordChild(node, 'basedOn'), 'val'),
-    format: EMPTY_STYLES.has(id) ? {} : runFormat(wordChild(node, 'rPr')),
+    format: EMPTY_STYLES.has(id) ? {} : styleFormat(node),
   };
 }
 
@@ -65,7 +93,9 @@ class Styles {
     // Styles based on each other are not allowed in Word: the chain ends where it repeats.
     while (style && style.type === type && !seen.has(style)) {
       seen.add(style);
-      for (const [name, value] of Object.entries(style.format)) format[name] ??= value;
+      for (const [name, value] of Object.entries(style.format)) {
+        if (format[name] === undefined) format[name] = value;
+      }
       style = this.byId.get(style.basedOn);
     }
     return format;

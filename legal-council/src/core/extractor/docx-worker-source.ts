@@ -1,3 +1,4 @@
+import { DOCX_APPEARANCE_SOURCE } from './docx-appearance-worker-source.js';
 import { DOCX_STYLES_SOURCE } from './docx-styles-worker-source.js';
 import { DOCX_ZIP_READER_SOURCE } from './docx-zip-worker-source.js';
 
@@ -9,20 +10,25 @@ import { DOCX_ZIP_READER_SOURCE } from './docx-zip-worker-source.js';
  * cover it.
  * xml2js builds the whole tree in memory, so a small archive inflating to millions of empty
  * elements costs seconds of CPU and gigabytes of heap; the worker keeps that off the main thread.
- * workerData: { xml2jsPath, fflatePath, limits, data }. Posts { ok: true, text } (empty text for a
- * corrupt archive or invalid XML) or { ok: false, message } for a refused archive.
+ * workerData: { xml2jsPath, fflatePath, limits, data }. Posts
+ * { ok: true, text, possiblyInvisible } (empty text for a corrupt archive or invalid XML) or
+ * { ok: false, message } for a refused archive.
  *
  * The walk goes through the body in document order with an explicit stack (deep nesting cannot
  * overflow the call stack). Every w:t counts, inside tables, hyperlinks, insertions, content
  * controls and smart tags alike. Skipped subtrees hold no document text: properties (tab stops),
  * deleted or moved-away text, field codes, fallbacks duplicating a textbox. A run hidden by its own
- * formatting or by a style is left out, and the first one in a paragraph leaves the marker [testo nascosto omesso].
+ * formatting or by a style is left out, and the first one in a paragraph leaves the marker
+ * [testo nascosto omesso].
+ * Text a reader may miss for its colour or size is kept, and sets possiblyInvisible (see
+ * docx-appearance-worker-source.ts).
  */
 export const DOCX_WORKER_SOURCE = String.raw`
 const { parentPort, workerData } = require('node:worker_threads');
 const { parseStringPromise } = require(workerData.xml2jsPath);
 const { Inflate } = require(workerData.fflatePath);
 ${DOCX_ZIP_READER_SOURCE}
+${DOCX_APPEARANCE_SOURCE}
 ${DOCX_STYLES_SOURCE}
 
 const WORD_NAMESPACES = new Set([
@@ -69,17 +75,34 @@ function styleId(node, properties, reference) {
   return wordAttribute(wordChild(wordChild(node, properties), reference), 'val');
 }
 
+// What is behind text once an element with this shading (undefined: not set, null: none) is entered.
+function shaded(outer, shade) {
+  return shade ? { ...outer, backgrounds: [shade] } : outer;
+}
+
 // The formatting that applies inside a table, paragraph or run. Hiding a paragraph mark or web-only
 // hiding (w:webHidden) leaves the text visible in the document, so those are read.
 const CONTEXTS = {
-  tbl: (node, outer, styles) => ({
-    ...outer,
-    table: styles.format('table', styleId(node, 'tblPr', 'tblStyle')),
-  }),
-  p: (node, outer, styles) => ({
-    ...outer,
-    paragraph: styles.format('paragraph', styleId(node, 'pPr', 'pStyle')),
-  }),
+  tbl: (node, outer, styles) => {
+    const table = styles.format('table', styleId(node, 'tblPr', 'tblStyle'));
+    const { backgrounds } = shaded(outer, shadeOf(node, 'tblPr') ?? table.tableShade);
+    return {
+      ...outer,
+      table,
+      behindTable: outer.backgrounds,
+      backgrounds: [...backgrounds, ...(table.partShades ?? [])],
+    };
+  },
+  tc: (node, outer) => {
+    const shade = shadeOf(node, 'tcPr');
+    // A cell set to no fill shows what is behind the table, not the fill of the table style.
+    return shade === null ? { ...outer, backgrounds: outer.behindTable } : shaded(outer, shade);
+  },
+  p: (node, outer, styles) => {
+    const paragraph = styles.format('paragraph', styleId(node, 'pPr', 'pStyle'));
+    const direct = shadeOf(node, 'pPr');
+    return shaded({ ...outer, paragraph }, direct === undefined ? paragraph.paragraphShade : direct);
+  },
   r: (node, outer, styles) => {
     const direct = runFormat(wordChild(node, 'rPr'));
     const character = styles.format('character', styleId(node, 'rPr', 'rStyle'));
@@ -87,20 +110,26 @@ const CONTEXTS = {
     // All of a hidden run is hidden, with any text box in it.
     const hidden =
       outer.hidden || isHidden(direct, character, paragraph, table, styles.defaults);
-    return { ...outer, hidden };
+    const levels = [direct, character, paragraph, table, styles.defaults];
+    return { ...outer, hidden, faint: isFaint(levels, outer.backgrounds) };
   },
 };
 
-function bodyParagraphs(body, styles) {
+function readBody(body, styles) {
   const paragraphs = [];
   let current = '';
-  let context = { hidden: false, paragraph: {}, table: {} };
+  let possiblyInvisible = false;
+  let context = {
+    hidden: false, faint: false, paragraph: {}, table: {}, backgrounds: [WHITE], behindTable: [WHITE],
+  };
   const outerContexts = [];
   let marked = false;
   // Hidden text is left out; the first in a paragraph leaves a marker so the reader knows.
   const add = (text) => {
-    if (!context.hidden) current += text;
-    else if (text !== '' && !marked) {
+    if (!context.hidden) {
+      current += text;
+      if (context.faint && text.trim() !== '') possiblyInvisible = true;
+    } else if (text !== '' && !marked) {
       current += HIDDEN_MARKER;
       marked = true;
     }
@@ -135,7 +164,7 @@ function bodyParagraphs(body, styles) {
     }
   }
   if (current !== '') paragraphs.push(current);
-  return paragraphs;
+  return { text: paragraphs.join('\n\n'), possiblyInvisible };
 }
 
 // The root element of a part. Rejects when it is not valid XML.
@@ -154,16 +183,16 @@ async function parseXml(xml) {
 async function extract() {
   const data = workerData.data;
   const parts = await readWordParts(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
-  if (!parts) return '';
+  if (!parts) return { text: '' };
   const styles = await readStyles(parts.styles);
   // Invalid document XML reads as no text.
   const root = await parseXml(parts.document).catch(() => undefined);
   const body = root && wordName(root) === 'document' && wordChild(root, 'body');
-  return body ? bodyParagraphs(body, styles).join('\n\n') : '';
+  return body ? readBody(body, styles) : { text: '' };
 }
 
 extract().then(
-  (text) => parentPort.postMessage({ ok: true, text }),
+  (result) => parentPort.postMessage({ ok: true, ...result }),
   (err) => parentPort.postMessage({ ok: false, message: String((err && err.message) || err) }),
 );
 `;

@@ -29,6 +29,8 @@ const CODE_DIR = fileURLToPath(new URL('.', import.meta.url));
 interface ExtractionText {
   text: string;
   pageCount?: number;
+  /** Set when a reader of the document may not see some of the text. */
+  possiblyInvisible?: true;
 }
 
 interface ExtractionWorkerJob {
@@ -179,8 +181,12 @@ function decodeReply(chunks: Buffer[], bytes: number): ExtractionText | Error | 
   if (reply[0] === 0 && bodyBytes <= 2 * MAX_ERROR_CHARS) {
     return new Error(reply.toString('utf16le', REPLY_HEADER_BYTES));
   }
-  if (reply[0] !== 1) return;
+  if (reply[0] !== 1 && reply[0] !== 2) return;
   const text = reply.toString('utf16le', REPLY_HEADER_BYTES);
   const pageCount = reply.readUInt32LE(1);
-  return pageCount === 0xffffffff ? { text } : { text, pageCount };
+  return {
+    text,
+    ...(pageCount !== 0xffffffff && { pageCount }),
+    ...(reply[0] === 2 && { possiblyInvisible: true }),
+  };
 }

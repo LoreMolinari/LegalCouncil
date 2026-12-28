@@ -130,6 +130,11 @@ export interface DocumentView {
   created_at: string;
 }
 
+/** documents.ts UploadedDocumentView: what an upload returns. */
+export interface UploadedDocument extends DocumentView {
+  warnings: 'possibly_invisible_text'[];
+}
+
 export interface DocumentPatch {
   side?: Side;
   classification?: Classification;

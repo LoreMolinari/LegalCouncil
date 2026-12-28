@@ -33,6 +33,8 @@ export default {
     uploading: 'Caricamento {{current}} di {{total}}…',
     uploaded: '{{name}} caricato.',
     uploadFailed: 'Caricamento non riuscito per {{name}}.',
+    possiblyInvisible:
+      '{{name}} contiene testo che potrebbe essere invisibile a chi legge: minuscolo o dello stesso colore dello sfondo. È stato mantenuto. Controlla il documento prima di creare il dossier.',
     unsupportedType: 'Questo tipo di file non è supportato. Usa PDF, DOCX, TXT o MD.',
     tooLarge: 'Questo file supera i 50 MB.',
     list_one: '{{count}} documento',

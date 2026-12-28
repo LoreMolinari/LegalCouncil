@@ -25,6 +25,7 @@ Choose the side that submitted the document and its classification, then drop th
 
 - **Formats:** PDF, DOCX, TXT, and MD. A scanned PDF has no text and is refused.
 - **Hidden text:** text that is hidden in a DOCX file, by its own formatting or by a style, is not read. The extracted text shows `[testo nascosto omesso]` where it was, once per paragraph. Show the hidden text in your word processor to check what was left out.
+- **Text that may be invisible:** the app keeps text in a DOCX file that is smaller than 4 pt or has nearly the colour of its background, such as white on white, and names the file after the upload. Such text can reach the dossier, so check the document first. White text on a dark cell, paragraph or run gives no warning.
 - **Limits:** 10 documents per case, 50 MB per file, and 50 MB per case.
 
 ## 2. Dossier

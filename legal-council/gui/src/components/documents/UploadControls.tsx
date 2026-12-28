@@ -28,7 +28,7 @@ export default function UploadControls({
   upload,
 }: Props) {
   const { t } = useTranslation();
-  const { progress, errors } = upload;
+  const { progress, errors, flagged } = upload;
 
   return (
     <div className="legal-card space-y-4">
@@ -54,6 +54,15 @@ export default function UploadControls({
           {errors.map((e, i) => (
             <li key={i} role="alert" className="text-xs text-accent-danger">
               {t('documents.uploadFailed', { name: e.name })} {e.message}
+            </li>
+          ))}
+        </ul>
+      )}
+      {flagged.length > 0 && (
+        <ul role="status" className="space-y-2">
+          {flagged.map((name, i) => (
+            <li key={i} className="text-xs text-accent-warning">
+              {t('documents.possiblyInvisible', { name })}
             </li>
           ))}
         </ul>

@@ -34,6 +34,7 @@ import {
   toDocumentView,
   validateDocumentMeta,
   type DocumentView,
+  type UploadedDocumentView,
 } from './documents.js';
 
 const MAX_DOCUMENTS_PER_CASE = 10;
@@ -149,7 +150,7 @@ export async function uploadDocumentWithText(
   db: Database.Database,
   caseId: string,
   input: UploadInput,
-): Promise<DocumentView> {
+): Promise<UploadedDocumentView> {
   const { format, safeName } = validateUpload(db, caseId, input);
   const source: DocumentSource = {
     filePath: safeName,
@@ -158,14 +159,14 @@ export async function uploadDocumentWithText(
     side: input.side as DocumentSide,
     classification: input.classification as DocumentClassification,
   };
-  await checkText(source, input.data);
+  const warnings = await checkText(source, input.data);
   // The async path writes without blocking the event loop, with the same mode-0600 discipline.
   const { id, target } = documentTarget(caseId, safeName);
   const file = await canonicalManagedPath(target);
   await createManagedDirectory(dirname(file));
   await fsp.writeFile(file, input.data, { mode: 0o600, flag: 'wx' });
   try {
-    return commitUpload(db, caseId, id, target, input);
+    return { ...commitUpload(db, caseId, id, target, input), warnings };
   } catch (err) {
     await fsp.rm(file, { force: true }).catch(() => {});
     throw err;
@@ -217,11 +218,16 @@ function unreadable(err: unknown): never {
 }
 
 /** Refuse a document with no text. A text file is only read up to its first text. */
-async function checkText(source: DocumentSource, data: Buffer): Promise<void> {
-  if (source.format !== 'text') await extractText(source, data);
-  else if (!(await PARSERS.text.hasText(data).catch(unreadable))) {
-    throw new ServiceError('validation', NO_TEXT_MESSAGE);
+async function checkText(
+  source: DocumentSource,
+  data: Buffer,
+): Promise<UploadedDocumentView['warnings']> {
+  if (source.format !== 'text') {
+    const { possiblyInvisible } = await extractText(source, data);
+    return possiblyInvisible ? ['possibly_invisible_text'] : [];
   }
+  if (await PARSERS.text.hasText(data).catch(unreadable)) return [];
+  throw new ServiceError('validation', NO_TEXT_MESSAGE);
 }
 
 /** Parse a document that must have text. */

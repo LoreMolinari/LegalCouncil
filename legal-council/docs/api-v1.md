@@ -111,6 +111,12 @@ Penal roles: `difesa`, `pubblico_accusato`, `parte_civile`.
 
 `DocumentView`: `{ id, case_id, filename, side, classification, size_bytes, created_at }`.
 
+The `document` that the two upload routes return also has `warnings`, a list of codes that is empty when there is nothing to report. The server does not store warnings, so `GET` and `PATCH` do not return them. Clients should ignore codes they do not know.
+
+| Code | Meaning |
+|------|---------|
+| `possibly_invisible_text` | A DOCX file contains text that a reader may not see: smaller than 4 pt, or nearly the colour of its background. The text is kept and is part of the extracted text. |
+
 ### Dossier
 
 | Method | Path | Body / notes |

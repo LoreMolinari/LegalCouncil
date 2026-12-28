@@ -1,0 +1,103 @@
+// Text a reader may not see: it is kept, and the parser says that it is there.
+
+import { describe, expect, it } from 'vitest';
+import { docDefaults, docxWithStyles, parseDocx, style } from './docx-style-fixtures.js';
+
+async function isFlagged(body: string, styles = ''): Promise<boolean> {
+  const result = await parseDocx(docxWithStyles(body, styles));
+  if (result.kind !== 'text') throw new Error(`expected text, got ${result.kind}`);
+  expect(result.text).toContain('Testo');
+  return result.possiblyInvisible === true;
+}
+
+const run = (rPr: string, text = 'Testo') => `<w:r><w:rPr>${rPr}</w:rPr><w:t>${text}</w:t></w:r>`;
+const p = (content: string, pPr = '') => `<w:p><w:pPr>${pPr}</w:pPr>${content}</w:p>`;
+const table = (content: string, tcPr = '', tblPr = '') =>
+  `<w:tbl><w:tblPr>${tblPr}</w:tblPr><w:tr><w:tc><w:tcPr>${tcPr}</w:tcPr>${content}</w:tc></w:tr></w:tbl>`;
+const color = (value: string) => `<w:color w:val="${value}"/>`;
+const fill = (value: string) => `<w:shd w:val="clear" w:color="auto" w:fill="${value}"/>`;
+
+const WHITE = run(color('FFFFFF'));
+
+describe('DOCX text that may be invisible', () => {
+  it.each([
+    ['no formatting', '', false],
+    ['white', color('FFFFFF'), true],
+    ['near-white', color('f2f2f2'), true],
+    ['the white theme colour', '<w:color w:val="000000" w:themeColor="background1"/>', true],
+    [
+      'a grey shade of the white theme colour',
+      '<w:color w:val="7F7F7F" w:themeColor="background1" w:themeShade="80"/>',
+      false,
+    ],
+    ['light grey that can be read', color('A6A6A6'), false],
+    ['the automatic colour', color('auto'), false],
+    ['black', color('000000'), false],
+    ['white on a black highlight', color('FFFFFF') + '<w:highlight w:val="black"/>', false],
+    ['white on a yellow highlight', color('FFFFFF') + '<w:highlight w:val="yellow"/>', true],
+    ['white on a dark run', color('FFFFFF') + fill('1F3864'), false],
+    ['white on a solid black pattern', color('FFFFFF') + '<w:shd w:val="solid"/>', false],
+    [
+      'white on a 90% black pattern',
+      color('FFFFFF') + '<w:shd w:val="pct90" w:color="auto" w:fill="auto"/>',
+      false,
+    ],
+    ['black on a black run', color('000000') + fill('000000'), true],
+    ['1 pt', '<w:sz w:val="2"/>', true],
+    ['3.5 pt', '<w:sz w:val="7"/>', true],
+    ['4 pt', '<w:sz w:val="8"/>', false],
+    ['2 pt with a unit', '<w:sz w:val="2pt"/>', true],
+    ['1 cm', '<w:sz w:val="1cm"/>', false],
+  ])('flags a run with %s: %s', async (_name, rPr, expected) => {
+    expect(await isFlagged(p(run(rPr)))).toBe(expected);
+  });
+
+  it.each([
+    ['a dark paragraph', p(WHITE, fill('000000')), false],
+    ['a light paragraph', p(WHITE, fill('FAFAFA')), true],
+    ['a dark cell', table(p(WHITE), fill('1F3864')), false],
+    ['a cell with no fill', table(p(WHITE), fill('auto')), true],
+    ['a light paragraph in a dark cell', table(p(WHITE, fill('FFFFFF')), fill('000000')), true],
+    ['a clear paragraph in a dark cell', table(p(WHITE, fill('auto')), fill('000000')), false],
+    ['a dark table', table(p(WHITE), '', fill('000000')), false],
+    ['a table inside a dark cell', table(table(p(WHITE)) + p(''), fill('000000')), false],
+    ['the text after a dark cell', table(p(run('')), fill('000000')) + p(WHITE), true],
+  ])('compares white text with %s', async (_name, body, expected) => {
+    expect(await isFlagged(body)).toBe(expected);
+  });
+
+  it('follows colour, size and shading through styles', async () => {
+    const styles =
+      docDefaults('<w:rPr><w:sz w:val="22"/></w:rPr>') +
+      style('character', 'White', `<w:rPr>${color('FFFFFF')}</w:rPr>`) +
+      style('character', 'Kid', '', 'White') +
+      style('character', 'Tiny', '<w:rPr><w:sz w:val="2"/></w:rPr>') +
+      style('paragraph', 'Dark', `<w:pPr>${fill('000000')}</w:pPr>`);
+    const kid = run('<w:rStyle w:val="Kid"/>');
+    expect(await isFlagged(p(kid), styles)).toBe(true);
+    expect(await isFlagged(p(kid, '<w:pStyle w:val="Dark"/>'), styles)).toBe(false);
+    expect(await isFlagged(p(run(`<w:rStyle w:val="Kid"/>${color('auto')}`)), styles)).toBe(false);
+    expect(await isFlagged(p(run('<w:rStyle w:val="Tiny"/>')), styles)).toBe(true);
+    expect(await isFlagged(p(run('<w:rStyle w:val="Tiny"/><w:sz w:val="20"/>')), styles)).toBe(
+      false,
+    );
+  });
+
+  it('accepts white text in a table whose style has a dark header row', async () => {
+    const styles = style(
+      'table',
+      'Grid',
+      `<w:tblStylePr w:type="firstRow"><w:tcPr>${fill('4472C4')}</w:tcPr></w:tblStylePr>`,
+    );
+    const tblStyle = '<w:tblStyle w:val="Grid"/>';
+    expect(await isFlagged(table(p(WHITE), '', tblStyle), styles)).toBe(false);
+    expect(await isFlagged(table(p(WHITE), fill('FFFFFF'), tblStyle), styles)).toBe(true);
+    expect(await isFlagged(table(p(WHITE)), styles)).toBe(true);
+  });
+
+  it('does not flag blank or hidden text', async () => {
+    const blank = run(color('FFFFFF') + '<w:sz w:val="2"/>', '  ');
+    const hidden = run(color('FFFFFF') + '<w:vanish/>', 'nascosto');
+    expect(await isFlagged(p(blank + hidden + run('')))).toBe(false);
+  });
+});

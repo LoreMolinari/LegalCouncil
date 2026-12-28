@@ -12,6 +12,7 @@ import type {
   DossierPatch,
   DocumentPatch,
   DocumentView,
+  UploadedDocument,
   Health,
   InsightsResponse,
   Procedure,
@@ -218,7 +219,7 @@ export function createApiClient(options: ApiClientOptions = {}) {
       file: File,
       meta: { side: Side; classification: Classification },
     ) =>
-      unwrap<DocumentView>('document', 'POST', `/cases/${id(caseId)}/documents/raw`, {
+      unwrap<UploadedDocument>('document', 'POST', `/cases/${id(caseId)}/documents/raw`, {
         raw: {
           body: file,
           headers: {

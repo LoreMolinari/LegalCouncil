@@ -107,6 +107,14 @@ export interface DocumentView {
   created_at: string;
 }
 
+/** What an upload tells the user about a document it stored. */
+type UploadWarning = 'possibly_invisible_text';
+
+/** The view an upload returns. Warnings are not stored, so later reads do not have them. */
+export interface UploadedDocumentView extends DocumentView {
+  warnings: UploadWarning[];
+}
+
 export function toDocumentView(doc: Document): DocumentView {
   return {
     id: doc.id,

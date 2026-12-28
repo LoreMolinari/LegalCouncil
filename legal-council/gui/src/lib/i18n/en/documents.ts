@@ -33,6 +33,8 @@ export default {
     uploading: 'Uploading {{current}} of {{total}}…',
     uploaded: '{{name}} uploaded.',
     uploadFailed: 'Upload failed for {{name}}.',
+    possiblyInvisible:
+      '{{name}} contains text that may be invisible to a reader: tiny, or in the colour of its background. It was kept. Check the document before you draft the dossier.',
     unsupportedType: 'This file type is not supported. Use PDF, DOCX, TXT or MD.',
     tooLarge: 'This file is larger than 50 MB.',
     list_one: '{{count}} document',

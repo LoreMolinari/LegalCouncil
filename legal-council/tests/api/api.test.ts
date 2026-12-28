@@ -14,6 +14,8 @@ import { ServiceError } from '../../src/services/errors.js';
 import * as exitWorker from '../../src/services/strict-v2-exit.js';
 import { resetConfigValue } from '../../src/services/settings.js';
 import { seedRun, ruling } from '../core/insights/fixtures.js';
+import { zipSync } from 'fflate';
+import { documentXml } from '../core/extractor/docx-style-fixtures.js';
 import { pdfWithPages } from '../core/extractor/pdf-fixtures.js';
 
 const TOKEN = 'a'.repeat(64);
@@ -838,6 +840,35 @@ describe('raw document upload', () => {
       .get(res.json.document.id) as { file_path: string; size_bytes: number };
     expect(stored.size_bytes).toBe(Buffer.byteLength(SAMPLE_TEXT));
     expect(readFileSync(stored.file_path, 'utf8')).toBe(SAMPLE_TEXT);
+  });
+
+  it('warns about text that may be invisible, in the upload response only', async () => {
+    const headers = (filename: string) => ({
+      'Content-Type': 'application/octet-stream',
+      'X-Document-Filename': filename,
+      'X-Document-Side': 'attore',
+      'X-Document-Classification': 'claim',
+    });
+    const white =
+      '<w:p><w:r><w:rPr><w:color w:val="FFFFFF"/></w:rPr><w:t>Testo bianco</w:t></w:r></w:p>';
+    const docx = Buffer.from(zipSync({ 'word/document.xml': Buffer.from(documentXml(white)) }));
+    const flagged = await call('POST', '/cases/raw-upload-case/documents/raw', {
+      raw: docx,
+      headers: headers('bianco.docx'),
+    });
+    expect(flagged.status).toBe(201);
+    expect(flagged.json.document.warnings).toEqual(['possibly_invisible_text']);
+    const plain = await call('POST', '/cases/raw-upload-case/documents', {
+      body: {
+        filename: 'a.txt',
+        side: 'attore',
+        classification: 'claim',
+        content_base64: Buffer.from('Testo.').toString('base64'),
+      },
+    });
+    expect(plain.json.document.warnings).toEqual([]);
+    const list = await call('GET', '/cases/raw-upload-case/documents');
+    expect(list.json.documents[0]).not.toHaveProperty('warnings');
   });
 
   it('refuses the raw route with a JSON content type, and a missing filename header', async () => {

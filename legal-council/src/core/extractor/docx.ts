@@ -40,9 +40,9 @@ function modulePath(name: string): string {
  * in _rels/.rels (usually word/document.xml). A corrupt archive or a missing word/document.xml
  * reads as no text; a main part that _rels/.rels names but the archive lacks is refused.
  */
-async function extractDocxText(fileData: Buffer, timeoutMs: number): Promise<string> {
+function extractDocxText(fileData: Buffer, timeoutMs: number) {
   const xml2jsPath = modulePath('xml2js');
-  const { text } = await runExtractionWorker({
+  return runExtractionWorker({
     source: DOCX_WORKER_SOURCE,
     packagesDir: packagesDirOf(xml2jsPath),
     workerData: {
@@ -54,7 +54,6 @@ async function extractDocxText(fileData: Buffer, timeoutMs: number): Promise<str
     timeoutMs,
     label: 'DOCX',
   });
-  return text;
 }
 
 export class DocxParser implements DocumentParser {
@@ -71,8 +70,9 @@ export class DocxParser implements DocumentParser {
   }
 
   async parseBytes(source: DocumentSource, data: Buffer): Promise<ParseResult> {
-    const text = await extractDocxText(data, this.timeoutMs);
+    const { text, possiblyInvisible } = await extractDocxText(data, this.timeoutMs);
     // DOCX is treated as a single page unit
-    return textResult(source, generateDocumentId(source), text, 1);
+    const result = textResult(source, generateDocumentId(source), text, 1);
+    return result.kind === 'text' && possiblyInvisible ? { ...result, possiblyInvisible } : result;
   }
 }

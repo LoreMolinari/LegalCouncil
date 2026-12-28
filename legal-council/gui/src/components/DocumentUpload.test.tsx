@@ -35,7 +35,7 @@ const contract: DocumentView = {
 beforeEach(async () => {
   await i18n.changeLanguage('en');
   vi.mocked(api.listDocuments).mockResolvedValue([contract]);
-  vi.mocked(api.uploadDocumentRaw).mockResolvedValue(contract);
+  vi.mocked(api.uploadDocumentRaw).mockResolvedValue({ ...contract, warnings: [] });
   vi.mocked(api.deleteDocument).mockResolvedValue(undefined);
 });
 
@@ -75,6 +75,24 @@ describe('DocumentUpload', () => {
     });
     expect(await screen.findByText(/vuoto\.txt/)).toBeTruthy();
     expect(screen.getByText(/file is empty/)).toBeTruthy();
+  });
+
+  it('names an uploaded file with text that may be invisible, until the next upload', async () => {
+    vi.mocked(api.uploadDocumentRaw).mockResolvedValueOnce({
+      ...contract,
+      warnings: ['possibly_invisible_text'],
+    });
+    renderInRouter(<DocumentUpload caseId="case-1" procedureType="civil" />);
+    await screen.findByText('contratto.pdf');
+    const choose = (name: string) =>
+      fireEvent.change(document.getElementById('doc-file') as HTMLInputElement, {
+        target: { files: [new File(['x'], name)] },
+      });
+    choose('bianco.docx');
+    const warning = i18n.t('documents.possiblyInvisible', { name: 'bianco.docx' });
+    expect((await screen.findByText(warning)).closest('[role="status"]')).toBeTruthy();
+    choose('nota.txt');
+    await waitFor(() => expect(screen.queryByText(warning)).toBeNull());
   });
 
   it('removes a document only after the confirmation', async () => {

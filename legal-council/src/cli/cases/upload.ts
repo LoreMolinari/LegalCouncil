@@ -8,6 +8,11 @@ import { emitEvent, outputMode, printLines } from '../output.js';
 import { fail } from '../fail.js';
 import { readFileBounded } from '../bounded-read.js';
 
+const WARNING_TEXT = {
+  possibly_invisible_text:
+    'Warning: the document contains text that may be invisible to a reader (tiny, or in the colour of its background). It was kept. Check the document before you draft the dossier.',
+};
+
 export function registerCaseUpload(cases: Command, program: Command): void {
   cases
     .command('upload <case_id> <file>')
@@ -48,6 +53,7 @@ export function registerCaseUpload(cases: Command, program: Command): void {
 
           printLines(mode, [
             `Document uploaded: ${doc.filename} (${formatFileSize(doc.size_bytes)}) [${doc.side} / ${doc.classification}]`,
+            ...doc.warnings.map((warning) => WARNING_TEXT[warning]),
           ]);
           emitEvent(mode, 'document_uploaded', {
             case_id: caseId,
@@ -57,6 +63,7 @@ export function registerCaseUpload(cases: Command, program: Command): void {
             side: doc.side,
             classification: doc.classification,
             size_bytes: doc.size_bytes,
+            warnings: doc.warnings,
           });
         } catch (err) {
           fail(mode, err);
