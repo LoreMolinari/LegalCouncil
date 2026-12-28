@@ -79,6 +79,32 @@ describe('managed file writes and removals', () => {
     expect(listDocuments(db, 'write-linked-folder')).toHaveLength(1);
   });
 
+  it('creates and removes no folder through a linked documents folder', async () => {
+    newCase('linked-root-upload');
+    newCase('linked-root-delete');
+    const root = documentsDir();
+    const parked = `${root}-parked`;
+    const elsewhere = join(outside, 'linked-root');
+    await fs.mkdir(root, { recursive: true });
+    await fs.mkdir(join(elsewhere, 'linked-root-delete'), { recursive: true });
+    await fs.rename(root, parked);
+    await fs.symlink(elsewhere, root, 'dir');
+    try {
+      expect(() => uploadDocument(db, 'linked-root-upload', input('a.txt'))).toThrow(
+        /symbolic links/,
+      );
+      await expect(
+        uploadDocumentWithText(db, 'linked-root-upload', input('a.txt')),
+      ).rejects.toThrow(/symbolic links/);
+      expect(existsSync(join(elsewhere, 'linked-root-upload'))).toBe(false);
+      await deleteCaseRecord(db, 'linked-root-delete', new LaunchRegistry());
+      expect(existsSync(join(elsewhere, 'linked-root-delete'))).toBe(true);
+    } finally {
+      await fs.rm(root, { force: true });
+      await fs.rename(parked, root);
+    }
+  });
+
   it('never writes through an existing file or link at the target', async () => {
     newCase('write-planted-link');
     fixedUuid.value = '00000000-0000-4000-8000-000000000001';

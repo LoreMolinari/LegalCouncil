@@ -66,13 +66,24 @@ export function canonicalManagedPathSync(path: string): string {
 }
 
 /** Refuses a canonical managed directory reached through a symbolic link. */
-export async function assertUnlinkedDirectory(dir: string): Promise<void> {
+async function assertUnlinkedDirectory(dir: string): Promise<void> {
   if ((await fsp.realpath(dir)) !== dir) throw linkError();
 }
 
-/** The synchronous form of `assertUnlinkedDirectory`. */
-export function assertUnlinkedDirectorySync(dir: string): void {
-  if (fs.realpathSync(dir) !== dir) throw linkError();
+/** Create the canonical folder of a case, checking the documents folder before writing into it. */
+export async function createManagedDirectory(dir: string): Promise<void> {
+  for (const folder of [dirname(dir), dir]) {
+    await fsp.mkdir(folder, { recursive: true, mode: 0o700 });
+    await assertUnlinkedDirectory(folder);
+  }
+}
+
+/** The synchronous form of `createManagedDirectory`. */
+export function createManagedDirectorySync(dir: string): void {
+  for (const folder of [dirname(dir), dir]) {
+    fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
+    if (fs.realpathSync(folder) !== folder) throw linkError();
+  }
 }
 
 function assertUnlinkedFile(stat: BigIntStats): void {

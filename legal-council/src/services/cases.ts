@@ -15,7 +15,12 @@ import type { Case, Document } from '../db/types.js';
 import { CASE_ROLES, PROCEDURE_TYPES, type CaseRole, type ProcedureType } from '../types/domain.js';
 import { ServiceError } from './errors.js';
 import type { LaunchRegistry } from './launch-registry.js';
-import { assertInside, managedRoot, removeManagedFile } from './managed-files.js';
+import {
+  assertInside,
+  managedRoot,
+  removableManagedPath,
+  removeManagedFile,
+} from './managed-files.js';
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -152,7 +157,8 @@ export async function deleteCaseRecord(
     }
   }
   try {
-    await fsp.rmdir(caseDir);
+    const folder = await removableManagedPath(caseDir);
+    if (folder) await fsp.rmdir(folder);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code !== 'ENOENT' && code !== 'ENOTEMPTY' && code !== 'EEXIST') leftovers += 1;

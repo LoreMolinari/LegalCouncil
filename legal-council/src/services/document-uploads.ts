@@ -13,15 +13,16 @@ import { generateUuid } from '../db/utils.js';
 import type { Document } from '../db/types.js';
 import type { DocumentClassification, DocumentSide } from '../types/domain.js';
 import { DocxParser, NO_TEXT_MESSAGE, PdfParser, TextParser } from '../core/extractor/index.js';
+import { redactSecrets } from '../core/redact.js';
 import { hasUtf16Bom } from '../core/extractor/text.js';
 import type { DocumentFormat, DocumentSource, ExtractedText } from '../types/extractor.js';
 import { ServiceError } from './errors.js';
 import { getCaseOrThrow } from './cases.js';
 import {
-  assertUnlinkedDirectory,
-  assertUnlinkedDirectorySync,
   canonicalManagedPath,
   canonicalManagedPathSync,
+  createManagedDirectory,
+  createManagedDirectorySync,
   managedRoot,
   readManagedFile,
 } from './managed-files.js';
@@ -102,8 +103,7 @@ export function uploadDocument(
   const { safeName } = validateUpload(db, caseId, input);
   const { id, target } = documentTarget(caseId, safeName);
   const file = canonicalManagedPathSync(target);
-  fs.mkdirSync(dirname(file), { recursive: true, mode: 0o700 });
-  assertUnlinkedDirectorySync(dirname(file));
+  createManagedDirectorySync(dirname(file));
   fs.writeFileSync(file, input.data, { mode: 0o600, flag: 'wx' });
   try {
     return commitUpload(db, caseId, id, target, input);
@@ -159,15 +159,14 @@ export async function uploadDocumentWithText(
     classification: input.classification as DocumentClassification,
   };
   const parsed = await PARSERS[format].parseBytes(source, input.data).catch((err: unknown) => {
-    const reason = err instanceof Error ? err.message : 'unknown error';
+    const reason = err instanceof Error ? redactSecrets(err.message) : 'unknown error';
     throw new ServiceError('validation', `The document could not be read: ${reason}`);
   });
   if (parsed.kind === 'no_text') throw new ServiceError('validation', NO_TEXT_MESSAGE);
   // The async path writes without blocking the event loop, with the same mode-0600 discipline.
   const { id, target } = documentTarget(caseId, safeName);
   const file = await canonicalManagedPath(target);
-  await fsp.mkdir(dirname(file), { recursive: true, mode: 0o700 });
-  await assertUnlinkedDirectory(dirname(file));
+  await createManagedDirectory(dirname(file));
   await fsp.writeFile(file, input.data, { mode: 0o600, flag: 'wx' });
   try {
     return commitUpload(db, caseId, id, target, input);
