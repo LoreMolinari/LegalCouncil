@@ -68,9 +68,8 @@ Provider keys live in the OS keychain (service `legal-council`, one account per 
 with `setKeyStore`. SQLite stores only a hash and a label.
 
 A missing key reads as `undefined` and deletes as a no-op. When the keychain reports a failure (a locked,
-denied or unreachable keychain), the store throws `KeychainError`, which carries the provider and the
-keychain's error as its cause. When the native module (`@napi-rs/keyring`) cannot be loaded at all, `get` returns `undefined`, `set`
-throws `KeychainError` and `delete` does nothing. `credentials.ts` turns `KeychainError` into an
+denied or unreachable keychain), or its native module (`@napi-rs/keyring`) cannot be loaded, the store throws `KeychainError`, which carries the provider and the
+underlying error as its cause. `credentials.ts` turns `KeychainError` into an
 actionable precondition error (409 in the API).
 
 ## Data residency

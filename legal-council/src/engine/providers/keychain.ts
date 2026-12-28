@@ -53,9 +53,9 @@ const FORBID_ENV = 'LC_TEST_FORBID_OS_KEYCHAIN';
 
 /**
  * The library's async entry class, whose calls run off the main thread: an unlock prompt does not
- * block the server. Null when the native module cannot be loaded (the keychain is then unavailable).
+ * block the server. A module that cannot be loaded says nothing about the key, so that is an error.
  */
-async function loadEntryClass(): Promise<typeof AsyncEntry | null> {
+async function loadEntryClass(provider: ProviderFamily): Promise<typeof AsyncEntry> {
   if (process.env[FORBID_ENV]) {
     throw new Error(
       `${FORBID_ENV} is set: tests must inject a KeyStore instead of the OS keychain`,
@@ -63,9 +63,8 @@ async function loadEntryClass(): Promise<typeof AsyncEntry | null> {
   }
   try {
     return (await import('@napi-rs/keyring')).AsyncEntry;
-  } catch {
-    // Not an error to report: without the module there is no keychain, which each method handles below.
-    return null;
+  } catch (error) {
+    throw keychainError('load the library of', provider, error);
   }
 }
 
@@ -95,24 +94,21 @@ function keychainError(
 // ─── Default Store ───────────────────────────────────────────────────────────
 
 /**
- * The OS keychain. When its native module cannot be loaded, get returns undefined, set throws
- * and delete does nothing. A missing key reads as undefined and deletes as a no-op.
- * Any failure the keychain reports (it is locked, denied or unreachable) is a KeychainError.
+ * The OS keychain. A missing key reads as undefined and deletes as a no-op. Any failure (the
+ * native module cannot be loaded, the keychain is locked, denied or unreachable) is a KeychainError.
  */
 export const osKeychainStore: KeyStore = {
   async get(provider) {
-    const Entry = await loadEntryClass();
-    if (!Entry) return undefined;
+    const Entry = await loadEntryClass(provider);
     try {
-      return (await openEntry(Entry, provider).getPassword()) ?? undefined;
+      return (await openEntry(Entry, provider).getPassword()) || undefined;
     } catch (error) {
       throw keychainError('read', provider, error);
     }
   },
 
   async set(provider, key) {
-    const Entry = await loadEntryClass();
-    if (!Entry) throw new KeychainError(provider, `Keychain unavailable for ${provider}.`);
+    const Entry = await loadEntryClass(provider);
     try {
       await openEntry(Entry, provider).setPassword(key);
     } catch (error) {
@@ -121,8 +117,7 @@ export const osKeychainStore: KeyStore = {
   },
 
   async delete(provider) {
-    const Entry = await loadEntryClass();
-    if (!Entry) return;
+    const Entry = await loadEntryClass(provider);
     try {
       // Resolves to false when there is no entry, which needs no handling.
       await openEntry(Entry, provider).deletePassword();

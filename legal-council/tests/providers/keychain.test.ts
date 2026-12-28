@@ -111,6 +111,11 @@ describe('default store', () => {
     expect(openedWith).toEqual([{ linux: { store: 'secret-service' } }]);
   });
 
+  it('reads an empty entry as no key', async () => {
+    osEntries.set('legal-council/openai', '');
+    expect(await osKeychainStore.get('openai')).toBeUndefined();
+  });
+
   it('reads an absent key as undefined and ignores deleting one that is not there', async () => {
     expect(await osKeychainStore.get('mistral')).toBeUndefined();
     await expect(osKeychainStore.delete('mistral')).resolves.toBeUndefined();
@@ -180,22 +185,22 @@ describe('default store without its native module', () => {
     vi.resetModules();
   });
 
-  it('reads no key, deletes nothing, and refuses to store when the module cannot be loaded', async () => {
+  it('reports the failure on every call, not a missing or deleted key', async () => {
     vi.resetModules();
     vi.doMock('@napi-rs/keyring', () => {
       throw new Error('native module missing');
     });
-    const isolated = await import('../../src/engine/providers/keychain.js');
-
-    expect(await isolated.osKeychainStore.get('openai')).toBeUndefined();
-    await expect(isolated.osKeychainStore.delete('openai')).resolves.toBeUndefined();
-    const failure = await isolated.osKeychainStore
-      .set('openai', 'sk-test')
-      .catch((err: unknown) => err);
-    expect(failure).toBeInstanceOf(isolated.KeychainError);
-    expect(failure).toMatchObject({
-      provider: 'openai',
-      message: 'Keychain unavailable for openai.',
-    });
+    const { osKeychainStore: store, KeychainError: Failure } =
+      await import('../../src/engine/providers/keychain.js');
+    for (const call of [
+      store.get('openai'),
+      store.set('openai', 'sk-test'),
+      store.delete('openai'),
+    ]) {
+      const failure = await call.catch((err: unknown) => err);
+      expect(failure).toBeInstanceOf(Failure);
+      expect(failure).toMatchObject({ provider: 'openai' });
+      expect(String(failure)).toContain('Could not load the library of the OS keychain for openai');
+    }
   });
 });
