@@ -17,7 +17,7 @@ import { isLaunchProvider } from './credentials.js';
 import { readConfig } from './settings.js';
 import { ServiceError } from './errors.js';
 import { parseStoredRunJson } from './stored-json.js';
-import { MAX_COST_CAP_USD, findProcedure, validateAxes } from './run-setup.js';
+import { MAX_COST_CAP_USD, findProcedure, parseProfile, validateAxes } from './run-setup.js';
 import { requireFinalizedDossier } from './run-estimate.js';
 import {
   DIRECT_ENDPOINTS,
@@ -97,6 +97,7 @@ export async function validateLaunch(
     'profile',
     stored.profile_json || '{}',
   ) as SimulationProfile;
+  parseProfile(profile);
   const axes = parseStoredRunJson(runId, 'axes', run.axes_json);
   validateAxes(axes, false);
   return {

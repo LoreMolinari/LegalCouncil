@@ -70,4 +70,18 @@ describe('a corrupt stored JSON column', () => {
       expect(getRunById(db, runId)?.status).toBe('pending');
     },
   );
+
+  it.each(['null', '[]', '{"fidelity":"invalid"}'])(
+    'refuses to estimate or launch a pending run whose profile is %s',
+    async (profile) => {
+      const runId = pendingRun();
+      db.prepare('UPDATE runs SET profile_json = ? WHERE id = ?').run(profile, runId);
+      const refusal = expect.objectContaining({ code: 'validation' });
+      expect(() => estimatePendingRun(db, runId)).toThrow(refusal);
+      await expect(
+        validateLaunch(db, runId, { registry, provider: model }, () => {}),
+      ).rejects.toEqual(refusal);
+      expect(getRunById(db, runId)?.status).toBe('pending');
+    },
+  );
 });

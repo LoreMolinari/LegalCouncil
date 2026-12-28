@@ -52,9 +52,11 @@ const PROFILE_KEYS = ['fidelity', 'medium', 'judge_role', 'evidence_contest', 'l
 const AXIS_KINDS = ['judge', 'opposing', 'procedural'];
 const AXIS_TEXT_FIELDS = ['derived_value', 'label', 'effective_value', 'prompt_fragment'] as const;
 
-function parseProfile(
+export function parseProfile(
   input: Partial<Record<keyof SimulationProfile, unknown>> | undefined,
 ): SimulationProfile {
+  if (input !== undefined && (typeof input !== 'object' || input === null || Array.isArray(input)))
+    throw new ServiceError('validation', 'profile must be an object');
   const unknownKeys = Object.keys(input ?? {}).filter((key) => !PROFILE_KEYS.includes(key));
   if (unknownKeys.length > 0) {
     throw new ServiceError(
