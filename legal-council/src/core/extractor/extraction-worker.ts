@@ -43,7 +43,13 @@ interface ExtractionWorkerJob {
 /** The node_modules folder that holds a resolved package file and the packages it depends on. */
 export function packagesDirOf(resolvedFile: string): string {
   const folder = `${sep}node_modules${sep}`;
-  return resolvedFile.slice(0, resolvedFile.lastIndexOf(folder) + folder.length);
+  const index = resolvedFile.lastIndexOf(folder);
+  if (index === -1) {
+    throw new Error(
+      `Document parsing is unavailable: ${resolvedFile} is not inside a node_modules folder`,
+    );
+  }
+  return resolvedFile.slice(0, index + folder.length);
 }
 
 let running = 0;

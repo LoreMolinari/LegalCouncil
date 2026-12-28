@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { runExtractionWorker } from '../../../src/core/extractor/extraction-worker.js';
+import { join, sep } from 'node:path';
+import {
+  packagesDirOf,
+  runExtractionWorker,
+} from '../../../src/core/extractor/extraction-worker.js';
 
 function job(source: string) {
   return {
@@ -63,5 +67,17 @@ describe('extraction worker failures', () => {
     await Promise.allSettled(failures);
     const ok = "require('node:worker_threads').parentPort.postMessage({ ok: true, text: 'fine' })";
     await expect(runExtractionWorker(job(ok))).resolves.toEqual({ text: 'fine' });
+  });
+});
+
+describe('packagesDirOf', () => {
+  it('returns the node_modules folder that holds a package file', () => {
+    const file = join('/opt', 'app', 'node_modules', 'pdfjs-dist', 'legacy', 'build', 'pdf.mjs');
+    expect(packagesDirOf(file)).toBe(join('/opt', 'app', 'node_modules') + sep);
+  });
+
+  it('refuses a package file outside any node_modules folder', () => {
+    const file = join('/opt', 'app', 'vendor', 'pdf.mjs');
+    expect(() => packagesDirOf(file)).toThrow('not inside a node_modules folder');
   });
 });
