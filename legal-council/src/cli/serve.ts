@@ -8,8 +8,9 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openDb, closeDb } from '../db/connection.js';
 import { apiTokenPath } from '../db/paths.js';
-import { recoverOrphanedRuns } from '../services/run-recovery.js';
+import { recoverOrphanedRuns, retainedReservations } from '../services/run-recovery.js';
 import { fail } from './fail.js';
+import { escapeControl } from './format.js';
 import { outputMode, printLines } from './output.js';
 import {
   createApiServer,
@@ -86,6 +87,18 @@ function allowedOriginsFor(mode: ReturnType<typeof outputMode>, options: ServeOp
   return origins;
 }
 
+/** The startup notice for runs whose reservation outlived their process: run id and cap only. */
+function retainedReservationLines(
+  runs: ReadonlyArray<{ run_id: string; cost_cap_usd: number }>,
+): string[] {
+  if (runs.length === 0) return [];
+  return [
+    `${runs.length} simulation(s) still hold their budget reservation, although the process that ran them has ended:`,
+    ...runs.map((run) => `  ${escapeControl(run.run_id)}: cap ${run.cost_cap_usd} USD`),
+    'This is kept on purpose. See "Simulations that keep their reservation" in docs/troubleshooting.md.',
+  ];
+}
+
 async function serve(program: Command, options: ServeOptions): Promise<void> {
   const mode = outputMode(program);
   const port = validateAddress(mode, options.port, options.host);
@@ -103,6 +116,7 @@ async function serve(program: Command, options: ServeOptions): Promise<void> {
   if (recovered > 0) {
     printLines(mode, [`Marked ${recovered} interrupted simulation(s) as errored.`]);
   }
+  printLines(mode, retainedReservationLines(retainedReservations(db, registry)));
   // Lives only in this process: a restart, even with the same token file, prints a new link.
   const guiKey = newGuiKey();
   const server = createApiServer({

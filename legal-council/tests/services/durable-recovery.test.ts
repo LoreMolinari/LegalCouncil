@@ -12,7 +12,7 @@ import {
 } from '../../src/db/legacy-durable-recovery.js';
 import { listOrphanCandidates, markOrphaned } from '../../src/db/run-recovery.js';
 import { LaunchRegistry } from '../../src/services/launch-registry.js';
-import { recoverOrphanedRuns } from '../../src/services/run-recovery.js';
+import { recoverOrphanedRuns, retainedReservations } from '../../src/services/run-recovery.js';
 
 const dead = () =>
   vi.spyOn(process, 'kill').mockImplementation(() => {
@@ -244,5 +244,28 @@ describe('durable-aware recovery', () => {
     db.exec(`UPDATE runs SET status = 'errored' WHERE id = 'root';
       INSERT INTO runs (id, case_id, parent_run_id, status) VALUES ('c2', 'case', 'root', 'running')`);
     expect(eraseCase(db, 'case')).toBe('active');
+  });
+
+  it('names the runs whose reservation outlived their owner, without changing them', () => {
+    setup(db);
+    start(db);
+    // A claim that names another owner cannot be proved dead, so recovery keeps the cap.
+    db.exec('UPDATE durable_roots SET owner_pid = 1');
+    db.exec(`INSERT INTO runs (id, case_id, status, owner_pid, cost_cap_usd)
+      VALUES ('other', 'case', 'running', 999998, 3)`);
+    db.exec("INSERT INTO durable_roots VALUES ('other', '{}', 0, 1, 'old', 1, 0)");
+    const before = db.prepare('SELECT * FROM runs ORDER BY id').all();
+    dead();
+    expect(recover(db)).toBe(0);
+    const registry = new LaunchRegistry();
+    expect(retainedReservations(db, registry)).toEqual([
+      { run_id: 'other', cost_cap_usd: 3 },
+      { run_id: 'root', cost_cap_usd: 5 },
+    ]);
+    vi.spyOn(registry, 'has').mockImplementation((id) => id === 'other');
+    expect(retainedReservations(db, registry)).toEqual([{ run_id: 'root', cost_cap_usd: 5 }]);
+    vi.mocked(process.kill).mockImplementation(() => true);
+    expect(retainedReservations(db, new LaunchRegistry())).toEqual([]);
+    expect(db.prepare('SELECT * FROM runs ORDER BY id').all()).toEqual(before);
   });
 });

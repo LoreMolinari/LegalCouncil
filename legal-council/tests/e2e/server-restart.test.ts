@@ -11,6 +11,7 @@ import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import Database from 'better-sqlite3';
+import { applyDurableSchema } from '../../src/db/durable-schema.js';
 import { claimStrictV2Parent } from '../../src/db/strict-v2-parent-claim.js';
 import { admitStrictV2Prespawn } from '../../src/db/strict-v2-prespawn-admission.js';
 import { previewStrictV2 } from '../../src/db/strict-v2-preview.js';
@@ -168,6 +169,34 @@ describe('lc serve across restarts', () => {
     const run = await api('GET', '/runs/crashed-run');
     expect(run.json.run.status).toBe('errored');
     expect(run.json.run.error_message).toMatch(/interrupted/);
+  }, 60_000);
+
+  it('names a run whose reservation outlived its process, with its id and cap only', async () => {
+    await stopServer();
+    const dbPath = join(home, '.legal-council', 'legal-council.db');
+    const raw = new Database(dbPath);
+    try {
+      raw.pragma('foreign_keys = ON');
+      applyDurableSchema(raw);
+      // The durable claim names another owner, so recovery cannot prove it dead and keeps the cap.
+      raw.exec(`INSERT INTO runs (id, case_id, procedure_id, procedure_version, n_runs, axes_json,
+          status, owner_pid, cost_cap_usd)
+        VALUES ('held-run', 'e2e-case', 'civil_ordinary', '1', 1, '[]', 'running', 2147483640, 7.5);
+        INSERT INTO durable_roots VALUES ('held-run', '{}', 0, 1, 'old', 2147483641, 0)`);
+    } finally {
+      raw.close();
+    }
+
+    const output = await startServer();
+    expect(output).toMatch(
+      /1 simulation\(s\) still hold their budget reservation[^\n]*\n {2}held-run: cap 7\.5 USD\n/,
+    );
+    expect(output).toMatch(/Simulations that keep their reservation" in docs\/troubleshooting\.md/);
+    expect(output).not.toMatch(/e2e-case/);
+    const run = await api('GET', '/runs/held-run');
+    expect(run.json.run.status).toBe('running');
+    await stopServer();
+    rmSync(dbPath, { force: true });
   }, 60_000);
 
   it('abandons a proven unbound admission at startup while retaining its reservation', async () => {
