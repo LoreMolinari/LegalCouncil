@@ -29,16 +29,18 @@ const DRAIN_BYTES = 8 * 1024 * 1024;
 /**
  * Reads the whole body, which may be empty, and refuses it when it passes maxBytes. Leaving the
  * loop early would destroy the socket while the client is still writing, so an oversized body is
- * drained (up to DRAIN_BYTES more) before the refusal; past that the connection is dropped.
+ * drained (up to DRAIN_BYTES more) before the refusal; past that the connection is dropped. Bytes
+ * of a body that is known to be refused are not kept.
  */
-async function readUpTo(req: IncomingMessage, maxBytes: number): Promise<Buffer> {
-  const chunks: Buffer[] = [];
+async function readUpTo(req: IncomingMessage, maxBytes: number, declared = 0): Promise<Buffer> {
+  let chunks: Buffer[] = [];
   let total = 0;
   for await (const chunk of req) {
     const buffer = chunk as Buffer;
     total += buffer.length;
     if (total > maxBytes + DRAIN_BYTES) throw tooLarge();
-    if (total <= maxBytes) chunks.push(buffer);
+    if (total > maxBytes) chunks = [];
+    else if (declared <= maxBytes) chunks.push(buffer);
   }
   if (total > maxBytes) throw tooLarge();
   return Buffer.concat(chunks, total);
@@ -78,11 +80,11 @@ export async function checkedBody(
   // Far past the limit, refuse without reading; the connection is then closed.
   if (declared > limit + DRAIN_BYTES) throw tooLarge();
   if (route.raw) {
-    if (declared > limit) await readUpTo(req, limit);
+    if (declared > limit) await readUpTo(req, limit, declared);
     return lazy;
   }
 
-  const bytes = await readUpTo(req, limit);
+  const bytes = await readUpTo(req, limit, declared);
   const parsed = bytes.length > 0 ? parseJsonObject(bytes) : undefined;
   const empty = () => new HttpError(400, 'validation_failed', 'The request body is empty');
   return {
