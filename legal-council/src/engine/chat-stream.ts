@@ -27,7 +27,8 @@ export class ChatCompletionError extends Error {
     costUsd?: number,
     options?: ErrorOptions,
   ) {
-    super(message, options);
+    // Transport and body errors can quote the request, so every message is redacted here.
+    super(redactSecrets(message), options);
     this.name = 'ChatCompletionError';
     this.label = label;
     this.status = status;

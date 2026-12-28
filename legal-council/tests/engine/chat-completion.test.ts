@@ -709,6 +709,18 @@ describe('ChatCompletionClient retry', () => {
     expect(failure).not.toContain('SecretTail');
   });
 
+  it.each([false, true])('redacts a key in a body read failure (streaming: %s)', async (stream) => {
+    const body = new ReadableStream({
+      pull: (controller) => controller.error(new Error('reset; sent Bearer proxy!SecretTail12345')),
+    });
+    const impl = (async () => new Response(body, { status: 200 })) as unknown as typeof fetch;
+    const failure = await new ChatCompletionClient({ ...base, stream, fetchImpl: impl })
+      .complete('s', 'u')
+      .catch((err: unknown) => String(err));
+    expect(failure).toContain('[redacted]');
+    expect(failure).not.toContain('SecretTail');
+  });
+
   it('never retries after a stream has started emitting, even on a mid-stream failure', async () => {
     // The provider answers 200 and begins streaming a delta, then the connection fails.
     const { impl, captured } = streamFetch([

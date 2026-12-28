@@ -196,7 +196,7 @@ export class ChatCompletionClient {
           await this.backoff(attempt, undefined, 'network error');
           continue;
         }
-        const detail = redactSecrets(err instanceof Error ? err.message : String(err));
+        const detail = err instanceof Error ? err.message : String(err);
         throw new ChatCompletionError(options.label, `${options.label} request failed: ${detail}`);
       }
       const retryable = response.status === 429 || response.status >= 500;
