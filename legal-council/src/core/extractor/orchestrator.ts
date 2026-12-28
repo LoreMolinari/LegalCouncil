@@ -14,7 +14,7 @@
 
 import type { AiExtractionContext, DossierDraft, ExtractedText } from '../../types/extractor.js';
 import { parseAiResponse } from './response-parser.js';
-import { UNTRUSTED_DATA_RULE_EN, wrapUntrustedData } from '../prompt-data.js';
+import { UNTRUSTED_DATA_RULE_EN, neutralizeDataTags, wrapUntrustedData } from '../prompt-data.js';
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -60,7 +60,7 @@ export function buildExtractionPrompt(ctx: AiExtractionContext): string {
   const docSections = ctx.documents
     .map((doc, idx) => {
       const sideLabel = doc.side.toUpperCase();
-      return wrapUntrustedData('document', escapeJsonString(doc.text), {
+      return wrapUntrustedData('document', escapeJsonString(neutralizeDataTags(doc.text)), {
         index: idx,
         classification: doc.classification,
         side: sideLabel,

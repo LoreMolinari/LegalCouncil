@@ -13,7 +13,10 @@ const UNTRUSTED_DATA_TAGS = ['document', 'dossier', 'prior_turn'] as const;
 
 export type UntrustedDataTag = (typeof UNTRUSTED_DATA_TAGS)[number];
 
-const TAG_PATTERN = new RegExp(`<(\\s*/?\\s*)(${UNTRUSTED_DATA_TAGS.join('|')})(?![\\w-])`, 'gi');
+// Whitespace, slashes, backslashes and invisible or control characters may sit between `<` and the
+// name, and invisible format characters between its letters: a model reads all of these as the tag.
+const TAG_NAMES = UNTRUSTED_DATA_TAGS.map((tag) => [...tag].join('\\p{Cf}*')).join('|');
+const TAG_PATTERN = new RegExp(`<([\\s\\\\/\\p{Cf}\\p{Cc}]*)(${TAG_NAMES})(?![\\w-])`, 'giu');
 
 /**
  * Replace the `<` of any opening or closing data tag in `content` with `‹`, so
