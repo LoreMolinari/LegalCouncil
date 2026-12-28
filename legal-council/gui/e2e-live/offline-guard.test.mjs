@@ -30,6 +30,8 @@ test('offline guard permits loopback TCP and blocks external connections, UDP an
       udp.close();
       assert.throws(() => dns.lookup('example.com', () => {}), /External DNS/);
       assert.throws(() => dnsPromises.lookup('example.com'), /External DNS/);
+      assert.throws(() => dns.lookupService('198.51.100.1', 443, () => {}), /DNS resolver/);
+      assert.throws(() => dnsPromises.lookupService('198.51.100.1', 443), /DNS resolver/);
       for (const resolver of [dns, new dns.Resolver(), dnsPromises, new dnsPromises.Resolver()]) {
         assert.throws(() => resolver.resolve('example.com', () => {}), /DNS resolver/);
         assert.throws(() => resolver.resolve4('example.com', () => {}), /DNS resolver/);
