@@ -66,10 +66,14 @@ function archiveEntries(zip) {
   return entries;
 }
 
-// The one entry with this name (compared in any case when anyCase), or undefined when there is none.
-function onlyEntry(entries, name, anyCase) {
-  const key = (entryName) => (anyCase ? entryName.toLowerCase() : entryName);
-  const found = entries.filter((entry) => key(entry.name) === key(name));
+// An entry name as readers compare it: any case, no leading "/" or "." segments.
+function partKey(name) {
+  return (targetEntryName(name) ?? name).toLowerCase();
+}
+
+// The one entry for this part, or undefined when there is none.
+function onlyEntry(entries, name) {
+  const found = entries.filter((entry) => partKey(entry.name) === partKey(name));
   if (found.length > 1) throw new ZipRefusal('the archive has more than one ' + name);
   return found[0];
 }
@@ -162,15 +166,15 @@ async function mainPartName(rels) {
 async function readDocumentXml(zip) {
   const entries = archiveEntries(zip);
   if (!entries) return undefined;
-  const relsEntry = onlyEntry(entries, RELATIONSHIPS_ENTRY, true);
+  const relsEntry = onlyEntry(entries, RELATIONSHIPS_ENTRY);
   if (!relsEntry) {
-    const entry = onlyEntry(entries, DOCUMENT_ENTRY, false);
+    const entry = onlyEntry(entries, DOCUMENT_ENTRY);
     return entry && readEntry(zip, entry);
   }
   const rels = readEntry(zip, relsEntry);
   if (!rels) return undefined;
   const name = await mainPartName(rels);
-  const entry = name && onlyEntry(entries, name, true);
+  const entry = name && onlyEntry(entries, name);
   if (!entry) {
     throw new ZipRefusal('the main document part named in ' + RELATIONSHIPS_ENTRY + ' is not in the archive');
   }

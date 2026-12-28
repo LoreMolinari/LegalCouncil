@@ -83,6 +83,20 @@ describe('DOCX main document part', () => {
     ).rejects.toThrow(/more than one _rels\/\.rels/);
   });
 
+  it('refuses a second main part whose name differs only in case or in its path form', async () => {
+    for (const twin of ['WORD/DOCUMENT.XML', './word/document.xml', '/word/document.xml']) {
+      const parts = {
+        'word/document.xml': documentXml('Uno'),
+        [twin]: documentXml('Due'),
+      };
+      await expect(parse(parts), `${twin} without rels`).rejects.toThrow(/more than one/);
+      await expect(
+        parse({ '_rels/.rels': rels('word/document.xml'), ...parts }),
+        `${twin} with rels`,
+      ).rejects.toThrow(/more than one/);
+    }
+  });
+
   it('reads a main part with another name, as some writers produce', async () => {
     const text = await textOf({
       '_rels/.rels': rels('word/document2.xml'),
