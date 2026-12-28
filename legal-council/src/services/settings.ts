@@ -134,10 +134,23 @@ export function readConfig(db: Database.Database): Record<string, ConfigReading>
  */
 const VALIDATED_ENV_KEYS = new Set(['litellm_base_url', 'global_budget_usd']);
 
+/**
+ * Keys whose invalid environment value is ignored: settings then show, and estimates use, the
+ * stored or default value, and GET /settings still answers.
+ */
+const IGNORED_INVALID_ENV_KEYS = new Set(['cost_cap_multiplier']);
+
 /** The environment value for a key, or undefined when the variable is unset. */
 function readEnvOverride(key: string): string | undefined {
   const name = envName(key);
   const raw = process.env[name];
+  if (raw !== undefined && IGNORED_INVALID_ENV_KEYS.has(key)) {
+    try {
+      return validateConfigValue(key, raw, name);
+    } catch {
+      return undefined;
+    }
+  }
   if (raw === undefined || !VALIDATED_ENV_KEYS.has(key)) return raw;
   // The value is never echoed: an environment URL may carry credentials.
   return validateConfigValue(key, raw, name);

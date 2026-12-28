@@ -23,7 +23,7 @@ An environment variable applies to the process that has it and wins over the sto
 | `LC_CONFIG_DEFAULT_PROVIDER` | Overrides `default_provider` |
 | `LC_CONFIG_DEFAULT_MODEL` | Overrides `default_model` |
 | `LC_CONFIG_LITELLM_BASE_URL` | Overrides `litellm_base_url` |
-| `LC_CONFIG_COST_CAP_MULTIPLIER` | Overrides `cost_cap_multiplier` |
+| `LC_CONFIG_COST_CAP_MULTIPLIER` | Overrides `cost_cap_multiplier`. An invalid value is ignored: settings show, and estimates use, the stored or default value |
 | `LC_CONFIG_GLOBAL_BUDGET_USD` | Lowers `global_budget_usd` |
 | `LEGAL_COUNCIL_MODEL` | Model for AI drafting only |
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `LITELLM_API_KEY` | Provider keys for this process. They win over the OS keychain |
