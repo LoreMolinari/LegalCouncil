@@ -20,6 +20,11 @@ const MAX_RESPONSE_BYTES = 16 * 1024 * 1024;
 const MAX_REQUEST_BYTES = 16 * 1024 * 1024;
 const MAX_RESPONSE_HEADER_BYTES = 16 * 1024;
 
+/** Whether a run can send this key: the bearer token characters of RFC 6750. */
+export function isStrictBearerKey(key: string): boolean {
+  return /^[A-Za-z0-9\-._~+/]+={0,}$/.test(key);
+}
+
 function transportFailure(message: string, cost: number | undefined): never {
   throw new ChatCompletionError('strict provider', message, undefined, cost);
 }
@@ -140,7 +145,7 @@ async function sendRequest(options: RequestOptions): Promise<HttpResult> {
 export async function strictHttpRequest(options: RequestOptions): Promise<HttpResult> {
   if (options.signal?.aborted)
     return transportFailure('Strict provider request aborted', undefined);
-  if (options.apiKey !== undefined && !/^[A-Za-z0-9\-._~+/]+={0,}$/.test(options.apiKey))
+  if (options.apiKey !== undefined && !isStrictBearerKey(options.apiKey))
     return transportFailure('Invalid strict provider credential', undefined);
   if (Buffer.byteLength(options.body, 'utf8') > MAX_REQUEST_BYTES)
     return transportFailure('Strict provider request exceeded size limit', undefined);

@@ -536,6 +536,22 @@ describe('strict configured launch preparation', () => {
     expect(getRunById(db, run.id)?.status).toBe('pending');
   });
 
+  it('refuses a proxy key a run cannot send, before any budget is reserved', async () => {
+    configure('litellm', 'gpt-6-astra');
+    setConfigValue(db, 'litellm_base_url', 'http://127.0.0.1:5671/v1');
+    vi.stubEnv('LITELLM_API_KEY', 'proxy!SecretTail12345');
+    const run = pending();
+    const failure = await prepareStrictV2ConfiguredLaunch(db, run.id, registry, window).catch(
+      (err: unknown) => err,
+    );
+    expect(failure).toMatchObject({
+      code: 'precondition',
+      message: expect.stringMatching(/litellm credential cannot be used for a run/),
+    });
+    expect(String((failure as Error).message)).not.toContain('SecretTail');
+    expect(getRunById(db, run.id)?.status).toBe('pending');
+  });
+
   it('refuses invalid direct credentials without exposing them', async () => {
     configure();
     vi.stubEnv('OPENAI_API_KEY', '   ');
