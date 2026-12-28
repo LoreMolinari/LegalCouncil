@@ -22,6 +22,7 @@ export type {
   StrictTransportResult,
   StrictTrustedService,
 } from './strict-worker-contract.js';
+import { PricingDayChanged } from '../types/pricing-day.js';
 import { advanceTurn, completeTurn, turnKey, type MachineState } from './state-machine.js';
 import { resolveTurn } from './turn-resolution.js';
 import type { AgentProvider } from './providers/types.js';
@@ -36,6 +37,7 @@ import {
   acceptStrictDispatch,
   callStrictWorkerRequest,
   prepareStrictWorkerRequest,
+  withPricingDayRetry,
 } from './strict-worker-prepared.js';
 import {
   bindWorkerTransport,
@@ -117,7 +119,9 @@ class Worker {
   private mutate<T>(operation: () => T): T {
     try {
       return operation();
-    } catch {
+    } catch (error) {
+      // The store rolled this dispatch back before recording it.
+      if (error instanceof PricingDayChanged) throw error;
       throw new Failure('uncertain', 'Store mutation outcome unknown');
     }
   }
@@ -222,16 +226,21 @@ class Worker {
       callAgent: async (params) => {
         check(callId === null, 'Multiple provider calls forbidden');
         checkDispatchAllowed(this.options, this.lease);
-        const { prepared, bound } = prepareStrictWorkerRequest(
-          this.transport,
-          this.options.boundedDispatch,
-          params,
-        );
-        callId = randomUUID();
-        const dispatched = this.mutate(() =>
-          this.options.writes.dispatchActor(this.owner, this.write(), i, callId!, bound),
-        );
-        this.acceptDispatch(dispatched);
+        const prepared = withPricingDayRetry(() => {
+          const request = prepareStrictWorkerRequest(
+            this.transport,
+            this.options.boundedDispatch,
+            params,
+          );
+          const id = randomUUID();
+          this.acceptDispatch(
+            this.mutate(() =>
+              this.options.writes.dispatchActor(this.owner, this.write(), i, id, request.bound),
+            ),
+          );
+          callId = id;
+          return request.prepared;
+        });
         try {
           raw = await callStrictWorkerRequest(this.transport, prepared, params);
           return raw;

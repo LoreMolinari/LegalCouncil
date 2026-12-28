@@ -7,6 +7,7 @@ import type {
   Write,
 } from '../types/run-store.js';
 import type { TranscriptEntry } from '../types/engine.js';
+import { PricingDayChanged } from '../types/pricing-day.js';
 import { strictV2Write } from './strict-v2-connection.js';
 import { publishStrictV2Settlement, recordStrictV2Call } from './strict-v2-calls.js';
 import {
@@ -135,7 +136,7 @@ function assertCurrentPricingDay(bound: Parameters<StrictWorkerWrites['dispatchA
     'pricingDate' in bound &&
     bound.pricingDate !== new Date().toISOString().slice(0, 10)
   )
-    throw new Error('Dispatch blocked: prepared pricing day changed');
+    throw new PricingDayChanged();
 }
 
 function transcriptFor(

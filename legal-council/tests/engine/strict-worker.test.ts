@@ -13,6 +13,7 @@ import {
 } from '../../src/engine/strict-worker.js';
 import { clearDraining } from '../../src/engine/strict-worker-transport.js';
 import { StrictRequestUnpriced } from '../../src/engine/strict-worker-contract.js';
+import { PricingDayChanged } from '../../src/types/pricing-day.js';
 
 // Reset the global draining flag between tests so each test starts clean.
 afterEach(() => clearDraining());
@@ -339,6 +340,109 @@ describe('isolated strict worker', () => {
       reason: 'Strict bounded request input exceeds pricing limit',
     });
     expect(store.view.children[0].terminal?.status).toBe('stopped');
+    expect(store.callIds).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  const dated = (date: string) => {
+    const body = `{"date":"${date}"}`;
+    return Object.freeze({
+      body,
+      bodySha256: createHash('sha256').update(body).digest('hex'),
+      requestBytes: Buffer.byteLength(body),
+      costUpperBoundUsd: 0.5,
+      date,
+    });
+  };
+  const dayChangedOnce = (store: FakeStore) => {
+    const writes = workerWrites(store);
+    let changed = false;
+    return vi.fn((...args: Parameters<typeof writes.dispatchActor>) => {
+      if (changed) return writes.dispatchActor(...args);
+      changed = true;
+      throw new PricingDayChanged();
+    });
+  };
+
+  it('prepares again once when the pricing day changes before dispatch', async () => {
+    const store = new FakeStore();
+    const dispatch = dayChangedOnce(store);
+    const prepare = vi
+      .fn()
+      .mockReturnValueOnce(dated('2026-11-15'))
+      .mockReturnValue(dated('2026-11-16'));
+    const send = vi.fn((_request: unknown) => ok());
+    const result = await run(
+      store,
+      {
+        validate: () => true,
+        bind: () => ({ prepare, callPrepared: send, drain: async () => {} }),
+      },
+      {
+        writes: { ...workerWrites(store), dispatchActor: dispatch },
+        boundedDispatch: { tokensPerByte: 1, framingTokens: 0 },
+      },
+    );
+    expect(result.status).toBe('completed');
+    expect(prepare).toHaveBeenCalledTimes(send.mock.calls.length + 1);
+    expect(send.mock.calls[0]?.[0]).toEqual(dated('2026-11-16'));
+    expect(dispatch.mock.calls[1]?.[4]).toMatchObject({ pricingDate: '2026-11-16' });
+    expect(store.callIds).toHaveLength(send.mock.calls.length);
+    expect(store.callIds).toContain(dispatch.mock.calls[1]?.[3]);
+    expect(store.callIds).not.toContain(dispatch.mock.calls[0]?.[3]);
+  });
+
+  it('stops cleanly when the pricing window ended with the day', async () => {
+    const store = new FakeStore();
+    const prepare = vi
+      .fn()
+      .mockReturnValueOnce(dated('2026-11-15'))
+      .mockImplementation(() => {
+        throw new StrictRequestUnpriced('Strict bounded request is outside the pricing window');
+      });
+    const send = vi.fn(ok);
+    const result = await run(
+      store,
+      {
+        validate: () => true,
+        bind: () => ({ prepare, callPrepared: send, drain: async () => {} }),
+      },
+      {
+        writes: { ...workerWrites(store), dispatchActor: dayChangedOnce(store) },
+        boundedDispatch: { tokensPerByte: 1, framingTokens: 0 },
+      },
+    );
+    expect(result).toMatchObject({
+      status: 'stopped',
+      reason: 'Strict bounded request is outside the pricing window',
+    });
+    expect(store.view.children[0].terminal?.status).toBe('stopped');
+    expect(store.callIds).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('does not prepare a third time when the day changes twice', async () => {
+    const store = new FakeStore();
+    const prepare = vi.fn(() => dated('2026-11-15'));
+    const send = vi.fn(ok);
+    const result = await run(
+      store,
+      {
+        validate: () => true,
+        bind: () => ({ prepare, callPrepared: send, drain: async () => {} }),
+      },
+      {
+        writes: {
+          ...workerWrites(store),
+          dispatchActor: () => {
+            throw new PricingDayChanged();
+          },
+        },
+        boundedDispatch: { tokensPerByte: 1, framingTokens: 0 },
+      },
+    );
+    expect(result.status).toBe('error');
+    expect(prepare).toHaveBeenCalledTimes(2);
     expect(store.callIds).toEqual([]);
     expect(send).not.toHaveBeenCalled();
   });

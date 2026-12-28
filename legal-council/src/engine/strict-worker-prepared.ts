@@ -11,6 +11,7 @@ import {
   type StrictV2DispatchBound,
 } from '../types/strict-v2-dispatch.js';
 import type { ChildCheckpoint } from '../types/run-store.js';
+import { PricingDayChanged } from '../types/pricing-day.js';
 import { Failure, check, validateCapRefusalCheckpoint } from './strict-worker-state.js';
 import { callDrained, callPreparedDrained } from './strict-worker-transport.js';
 
@@ -67,6 +68,20 @@ export function prepareStrictWorkerRequest(
       'Invalid prepared request',
     );
   return { prepared, bound: bound as StrictV2DispatchBound | undefined };
+}
+
+/**
+ * Runs a prepare-and-dispatch step, and runs it once more when the pricing day ended in between:
+ * the store rolled that dispatch back before anything was sent, so the request is priced again
+ * for the new day, which also checks that the pricing window still covers it.
+ */
+export function withPricingDayRetry<T>(step: () => T): T {
+  try {
+    return step();
+  } catch (error) {
+    if (!(error instanceof PricingDayChanged)) throw error;
+    return step();
+  }
 }
 
 /** A dispatch the durable cap refused; carries the refusal checkpoint. */

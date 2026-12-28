@@ -5,3 +5,14 @@ export function pricingDay(value: unknown): number | undefined {
     ? time / 86_400_000
     : undefined;
 }
+
+/**
+ * The day a request was prepared and priced for ended before its dispatch was recorded. The
+ * dispatch transaction rolled back and nothing was sent, so the worker may prepare it again.
+ */
+export class PricingDayChanged extends Error {
+  constructor() {
+    super('Dispatch blocked: prepared pricing day changed');
+    this.name = 'PricingDayChanged';
+  }
+}
