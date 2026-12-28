@@ -4,7 +4,8 @@
  */
 
 import { beforeAll, describe, expect, it } from 'vitest';
-import { symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { makeTempHome, runCli, stderrText } from '../helpers/cli-contract.js';
 
@@ -12,6 +13,13 @@ const KEY = `sk-${'a'.repeat(40)}`;
 const OVERSIZED_KEY = `sk-${'a'.repeat(20_000)}`;
 
 let home: string;
+
+/** A named pipe. The stdin of a process Node starts is a socket, which Linux cannot open by path. */
+function namedPipe(name: string): string {
+  const path = join(home, name);
+  execFileSync('mkfifo', [path]);
+  return path;
+}
 
 beforeAll(async () => {
   home = makeTempHome('lc-bounded-input-');
@@ -26,9 +34,8 @@ beforeAll(async () => {
 
 describe('cases upload', () => {
   it('refuses a path that is not a regular file before reading it', async () => {
-    // A name with an allowed extension that leads to this process's stdin pipe.
-    const pipe = join(home, 'pipe.txt');
-    symlinkSync('/dev/stdin', pipe);
+    // Nothing writes to it, so a read that waits for data would never end.
+    const pipe = namedPipe('pipe.txt');
     const result = await runCli(
       [
         '--yes',
@@ -41,7 +48,7 @@ describe('cases upload', () => {
         '--classification',
         'claim',
       ],
-      { home, input: 'Atto di citazione. Il convenuto non ha pagato il canone.\n' },
+      { home },
     );
     expect(result.status).toBe(1);
     expect(stderrText(result)).toMatch(/must be a regular file/);
@@ -67,12 +74,16 @@ describe('keys set', () => {
   });
 
   it('still reads a key from a path that is a pipe, as process substitution gives', async () => {
-    const result = await runCli(['--yes', 'keys', 'set', 'openai', '/dev/stdin'], {
-      home,
-      input: `${KEY}\n`,
-    });
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain('API key stored for provider "openai"');
+    const pipe = namedPipe('key-pipe');
+    // Its own process, because opening a pipe to write waits for the reader.
+    const writer = spawn('sh', ['-c', 'printf "%s\\n" "$2" > "$1"', 'sh', pipe, KEY]);
+    try {
+      const result = await runCli(['--yes', 'keys', 'set', 'openai', pipe], { home });
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain('API key stored for provider "openai"');
+    } finally {
+      writer.kill();
+    }
   });
 });
 
