@@ -1,9 +1,11 @@
+import { DOCX_STYLES_SOURCE } from './docx-styles-worker-source.js';
 import { DOCX_ZIP_READER_SOURCE } from './docx-zip-worker-source.js';
 
 /**
  * The code of the worker thread that reads the main document part (the part _rels/.rels names, or
  * word/document.xml) out of the DOCX archive (see docx-zip-worker-source.ts), parses it with
- * xml2js and walks its body. Unzipping runs here too, so the extraction timeout and memory watchdog
+ * xml2js and walks its body. The styles part is read first, because a style can hide text (see
+ * docx-styles-worker-source.ts). Unzipping runs here too, so the extraction timeout and memory watchdog
  * cover it.
  * xml2js builds the whole tree in memory, so a small archive inflating to millions of empty
  * elements costs seconds of CPU and gigabytes of heap; the worker keeps that off the main thread.
@@ -13,14 +15,15 @@ import { DOCX_ZIP_READER_SOURCE } from './docx-zip-worker-source.js';
  * The walk goes through the body in document order with an explicit stack (deep nesting cannot
  * overflow the call stack). Every w:t counts, inside tables, hyperlinks, insertions, content
  * controls and smart tags alike. Skipped subtrees hold no document text: properties (tab stops),
- * deleted or moved-away text, field codes, fallbacks duplicating a textbox. A run formatted as
- * hidden is left out, and the first one in a paragraph leaves the marker [testo nascosto omesso].
+ * deleted or moved-away text, field codes, fallbacks duplicating a textbox. A run hidden by its own
+ * formatting or by a style is left out, and the first one in a paragraph leaves the marker [testo nascosto omesso].
  */
 export const DOCX_WORKER_SOURCE = String.raw`
 const { parentPort, workerData } = require('node:worker_threads');
 const { parseStringPromise } = require(workerData.xml2jsPath);
 const { Inflate } = require(workerData.fflatePath);
 ${DOCX_ZIP_READER_SOURCE}
+${DOCX_STYLES_SOURCE}
 
 const WORD_NAMESPACES = new Set([
   'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
@@ -30,9 +33,9 @@ const COMPATIBILITY_NAMESPACE = 'http://schemas.openxmlformats.org/markup-compat
 const SKIPPED = new Set(['pPr', 'rPr', 'del', 'delText', 'moveFrom', 'instrText']);
 const CHARACTERS = new Map([['tab', '\t'], ['br', '\n'], ['cr', '\n'], ['noBreakHyphen', '-']]);
 const PARAGRAPH_END = Symbol('paragraph end');
-const HIDDEN_END = Symbol('hidden run end');
+const CONTEXT_END = Symbol('context end');
 const HIDDEN_MARKER = '[testo nascosto omesso]';
-const NOT_HIDDEN = new Set(['0', 'false', 'off']);
+const OFF = new Set(['0', 'false', 'off']);
 
 function wordName(node) {
   const namespace = node.$ns;
@@ -47,25 +50,56 @@ function wordChild(node, name) {
   return (node?.$$ || []).find((child) => wordName(child) === name);
 }
 
-// A run whose own properties hide it (w:vanish). Hiding a paragraph mark or web-only hiding
-// (w:webHidden) leaves the text visible in the document, so those are read.
-function isHiddenRun(node) {
-  const vanish = wordChild(wordChild(node, 'rPr'), 'vanish');
-  if (!vanish) return false;
-  const value = Object.values(vanish.$ || {}).find(
-    (attribute) => attribute.local === 'val' && WORD_NAMESPACES.has(attribute.uri),
+function wordAttribute(node, name) {
+  return Object.values(node?.$ || {}).find(
+    (attribute) => attribute.local === name && WORD_NAMESPACES.has(attribute.uri),
   )?.value;
-  return !NOT_HIDDEN.has(String(value).toLowerCase());
 }
 
-function bodyParagraphs(body) {
+function isOn(value) {
+  return !OFF.has(String(value).toLowerCase());
+}
+
+// An on/off property: undefined when it is not there, on when it has no value.
+function switchValue(node) {
+  return node && isOn(wordAttribute(node, 'val'));
+}
+
+function styleId(node, properties, reference) {
+  return wordAttribute(wordChild(wordChild(node, properties), reference), 'val');
+}
+
+// The formatting that applies inside a table, paragraph or run. Hiding a paragraph mark or web-only
+// hiding (w:webHidden) leaves the text visible in the document, so those are read.
+const CONTEXTS = {
+  tbl: (node, outer, styles) => ({
+    ...outer,
+    table: styles.format('table', styleId(node, 'tblPr', 'tblStyle')),
+  }),
+  p: (node, outer, styles) => ({
+    ...outer,
+    paragraph: styles.format('paragraph', styleId(node, 'pPr', 'pStyle')),
+  }),
+  r: (node, outer, styles) => {
+    const direct = runFormat(wordChild(node, 'rPr'));
+    const character = styles.format('character', styleId(node, 'rPr', 'rStyle'));
+    const { paragraph, table } = outer;
+    // All of a hidden run is hidden, with any text box in it.
+    const hidden =
+      outer.hidden || isHidden(direct, character, paragraph, table, styles.defaults);
+    return { ...outer, hidden };
+  },
+};
+
+function bodyParagraphs(body, styles) {
   const paragraphs = [];
   let current = '';
-  let hiddenDepth = 0;
+  let context = { hidden: false, paragraph: {}, table: {} };
+  const outerContexts = [];
   let marked = false;
   // Hidden text is left out; the first in a paragraph leaves a marker so the reader knows.
   const add = (text) => {
-    if (hiddenDepth === 0) current += text;
+    if (!context.hidden) current += text;
     else if (text !== '' && !marked) {
       current += HIDDEN_MARKER;
       marked = true;
@@ -80,8 +114,8 @@ function bodyParagraphs(body) {
       marked = false;
       continue;
     }
-    if (node === HIDDEN_END) {
-      hiddenDepth--;
+    if (node === CONTEXT_END) {
+      context = outerContexts.pop();
       continue;
     }
     const name = wordName(node);
@@ -91,10 +125,11 @@ function bodyParagraphs(body) {
     else if (CHARACTERS.has(name)) add(CHARACTERS.get(name));
     else {
       // Paragraphs inside a hidden run (a hidden text box) do not split the visible text.
-      if (name === 'p' && hiddenDepth === 0) stack.push(PARAGRAPH_END);
-      if (name === 'r' && isHiddenRun(node)) {
-        hiddenDepth++;
-        stack.push(HIDDEN_END);
+      if (name === 'p' && !context.hidden) stack.push(PARAGRAPH_END);
+      if (Object.hasOwn(CONTEXTS, name)) {
+        outerContexts.push(context);
+        context = CONTEXTS[name](node, context, styles);
+        stack.push(CONTEXT_END);
       }
       for (const child of [...(node.$$ || [])].reverse()) stack.push(child);
     }
@@ -103,26 +138,28 @@ function bodyParagraphs(body) {
   return paragraphs;
 }
 
+// The root element of a part. Rejects when it is not valid XML.
+async function parseXml(xml) {
+  // charsAsChildren keeps whitespace-only runs, which xml2js otherwise drops.
+  const parsed = await parseStringPromise(xml.toString('utf8'), {
+    explicitChildren: true,
+    preserveChildrenOrder: true,
+    charsAsChildren: true,
+    includeWhiteChars: true,
+    xmlns: true,
+  });
+  return parsed ? Object.values(parsed)[0] : undefined;
+}
+
 async function extract() {
   const data = workerData.data;
-  const xml = await readDocumentXml(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
-  if (!xml) return '';
-  let parsed;
-  try {
-    // charsAsChildren keeps whitespace-only runs, which xml2js otherwise drops.
-    parsed = await parseStringPromise(xml.toString('utf8'), {
-      explicitChildren: true,
-      preserveChildrenOrder: true,
-      charsAsChildren: true,
-      includeWhiteChars: true,
-      xmlns: true,
-    });
-  } catch {
-    return ''; // invalid document XML reads as no text
-  }
-  const root = parsed && Object.values(parsed).find((node) => wordName(node) === 'document');
-  const body = root && (root.$$ || []).find((node) => wordName(node) === 'body');
-  return body ? bodyParagraphs(body).join('\n\n') : '';
+  const parts = await readWordParts(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
+  if (!parts) return '';
+  const styles = await readStyles(parts.styles);
+  // Invalid document XML reads as no text.
+  const root = await parseXml(parts.document).catch(() => undefined);
+  const body = root && wordName(root) === 'document' && wordChild(root, 'body');
+  return body ? bodyParagraphs(body, styles).join('\n\n') : '';
 }
 
 extract().then(

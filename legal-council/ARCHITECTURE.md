@@ -157,6 +157,8 @@ This is a summary. `src/api/server.ts` has the full request order.
 
 Document extraction runs each PDF or DOCX job in a separate child process. It admits two active jobs and queues at most eight more, up to 100 MiB of queued input buffers. The child does not inherit provider credentials or Node options. The parent limits the size of the reply and ends a child that exceeds the job timeout. Each child samples parser memory use, so the watchdog can miss a short spike. A child can still put pressure on system memory. The child runs under Node's permission model: it can read only the `node_modules` folder that holds the parser, and cannot write files, start programs or load native addons. The parser thread also cannot start nested workers, which could otherwise grant themselves file access: it runs without Node's worker permission and loses the `Worker` constructor. The child's working folder is that `node_modules` folder, because Node lets a worker with its own permission flags read its working folder. This limits the damage of an exploited parser but is not a full sandbox: network access stays open.
 
+A DOCX is read as Word shows it. The parser finds the main part and its styles part through the package relationships, and leaves out text that is hidden directly, by a style, or by the document defaults (`docx-styles-worker-source.ts` names the rules it follows). A missing styles part is normal; one that cannot be read refuses the file.
+
 Text files are decoded in the server process. An upload only checks that there is text: it decodes 256 KB at a time, lets other work run in between, and stops at the first text (`TextParser.hasText`). Drafting decodes the whole file.
 
 ## GUI

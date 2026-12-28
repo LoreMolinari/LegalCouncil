@@ -1,6 +1,6 @@
 /**
  * Worker code (a string, spliced into DOCX_WORKER_SOURCE) that finds the main document part of a
- * DOCX archive and inflates it with a bound on the real output, not the size the archive claims.
+ * DOCX archive and its styles part, and inflates them with a bound on the real output, not the size the archive claims.
  *
  * The main part is the one `_rels/.rels` names, as Word reads it. An archive without `_rels/.rels`
  * is read from word/document.xml. A target that leaves the archive, matches no entry or matches
@@ -8,15 +8,18 @@
  * compared percent-decoded, in any case and with either slash, as package readers may do, both for
  * `_rels/.rels` and for the target.
  *
+ * The styles part is the one the relationships of the main part name. A document without one is
+ * normal. Relationships that name two, or a target outside the archive, are refused.
+ *
  * The central directory is read by hand so a hostile archive can be refused before anything is
  * inflated: more than `maxEntries` entries, an entry name with a ".." segment, or more than one
  * entry for a part (a reader would have to pick one). Inflation feeds the compressed bytes in small slices to fflate's streaming
  * Inflate, so each step produces a bounded amount of output, and stops as soon as the output
- * passes the declared size or `maxXmlBytes`. `_rels/.rels` gets the same limits as the main part.
+ * passes the declared size or `maxXmlBytes`. Every part read gets the limits of the main part.
  *
  * Expects `workerData.limits = { maxEntries, maxXmlBytes }`, `Inflate` from fflate and
- * `parseStringPromise` from xml2js in scope. `readDocumentXml(bytes)` resolves to the XML bytes,
- * undefined for a corrupt archive or a missing entry, and rejects with a ZipRefusal for an archive
+ * `parseStringPromise` from xml2js in scope. `readWordParts(bytes)` resolves to the XML bytes of both
+ * parts as { document, styles }, with styles undefined when there are none, or to undefined for a corrupt archive or a missing entry, and rejects with a ZipRefusal for an archive
  * it refuses.
  */
 export const DOCX_ZIP_READER_SOURCE = String.raw`
@@ -26,6 +29,10 @@ const RELATIONSHIPS_NAMESPACE = 'http://schemas.openxmlformats.org/package/2006/
 const MAIN_DOCUMENT_TYPES = new Set([
   'http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument',
   'http://purl.oclc.org/ooxml/officeDocument/relationships/officeDocument',
+]);
+const STYLES_TYPES = new Set([
+  'http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles',
+  'http://purl.oclc.org/ooxml/officeDocument/relationships/styles',
 ]);
 const INFLATE_SLICE = 16 * 1024;
 
@@ -155,15 +162,15 @@ function normalizedPath(path) {
 }
 
 // A relationship target as an archive entry name, or undefined when it is not inside the archive.
-function targetEntryName(target) {
-  if (/[\\?#]/.test(target) || /^[a-z][a-z0-9+.-]*:/i.test(target)) return undefined;
-  return normalizedPath(target);
+// A relative target starts from the folder of the part that has the relationship.
+function targetEntryName(target, folder) {
+  if (target === '' || /[\\?#]/.test(target) || /^[a-z][a-z0-9+.-]*:/i.test(target)) return undefined;
+  return normalizedPath(target.startsWith('/') ? target : folder + target);
 }
 
-// The entry name of the one main document part the package relationships declare, or undefined
-// when its target is not inside the archive.
-async function mainPartName(rels) {
-  const refuse = () => new ZipRefusal(RELATIONSHIPS_ENTRY + ' does not name one main document part');
+// The targets of the relationships with one of these types ('' for an external one), or undefined
+// when the part cannot be read.
+async function relationshipTargets(rels, types) {
   let parsed;
   try {
     parsed = await parseStringPromise(rels.toString('utf8'), {
@@ -172,40 +179,71 @@ async function mainPartName(rels) {
       xmlns: true,
     });
   } catch {
-    throw refuse();
+    return undefined;
   }
   const isPackage = (node, local) =>
     node?.$ns?.uri === RELATIONSHIPS_NAMESPACE && node.$ns.local === local;
   const root = parsed && Object.values(parsed)[0];
-  if (!isPackage(root, 'Relationships')) throw refuse();
-  const targets = (root.$$ || [])
-    .filter((node) => isPackage(node, 'Relationship') && MAIN_DOCUMENT_TYPES.has(node.$?.Type?.value))
+  if (!isPackage(root, 'Relationships')) return undefined;
+  return (root.$$ || [])
+    .filter((node) => isPackage(node, 'Relationship') && types.has(node.$?.Type?.value))
     .map((node) => (node.$?.TargetMode?.value === 'External' ? '' : node.$?.Target?.value ?? ''));
-  if (targets.length !== 1) throw refuse();
-  return targetEntryName(targets[0]);
 }
 
-async function readDocumentXml(zip) {
-  const entries = archiveEntries(zip);
-  if (!entries) return undefined;
+// A reader that takes names as written misses a relationships part spelled with a backslash or an
+// escape.
+function isSpelled(entry, name) {
+  return normalizedPath(entry.name)?.toLowerCase() === normalizedPath(name).toLowerCase();
+}
+
+// The entry of the main document part, or undefined when the archive has none to read.
+async function mainEntry(zip, entries) {
   const relsEntry = onlyEntry(entries, RELATIONSHIPS_ENTRY);
-  if (!relsEntry) {
-    const entry = onlyEntry(entries, DOCUMENT_ENTRY);
-    return entry && readEntry(zip, entry);
-  }
+  if (!relsEntry) return onlyEntry(entries, DOCUMENT_ENTRY);
   const rels = readEntry(zip, relsEntry);
   if (!rels) return undefined;
-  const name = await mainPartName(rels);
-  // A reader that takes names as written misses a relationships part spelled with a backslash or an
-  // escape, and reads the default main part.
-  const plain = normalizedPath(relsEntry.name)?.toLowerCase() === RELATIONSHIPS_ENTRY;
-  if (!plain && name && partKey(name) !== DOCUMENT_ENTRY) {
+  const targets = await relationshipTargets(rels, MAIN_DOCUMENT_TYPES);
+  if (targets?.length !== 1) {
+    throw new ZipRefusal(RELATIONSHIPS_ENTRY + ' does not name one main document part');
+  }
+  const name = targetEntryName(targets[0], '');
+  // A reader that misses this relationships part reads the default main part.
+  if (!isSpelled(relsEntry, RELATIONSHIPS_ENTRY) && name && partKey(name) !== DOCUMENT_ENTRY) {
     throw new ZipRefusal(RELATIONSHIPS_ENTRY + ' has an unusual name and names another main part');
   }
   const entry = name && onlyEntry(entries, name);
   if (!entry) {
     throw new ZipRefusal('the main document part named in ' + RELATIONSHIPS_ENTRY + ' is not in the archive');
   }
-  return readEntry(zip, entry);
+  return entry;
+}
+
+// The bytes of the styles part of a main part, or undefined when it has none.
+async function readStylesPart(zip, entries, mainName) {
+  const folder = /^.*(?:[\\/]|%2f|%5c)/is.exec(mainName)?.[0] ?? '';
+  const relsName = folder + '_rels/' + mainName.slice(folder.length) + '.rels';
+  const relsEntry = onlyEntry(entries, relsName);
+  if (!relsEntry) return undefined;
+  const rels = readEntry(zip, relsEntry);
+  const targets = rels && (await relationshipTargets(rels, STYLES_TYPES));
+  if (!targets) throw new ZipRefusal('the relationships in ' + relsName + ' are not valid');
+  if (targets.length === 0) return undefined;
+  if (!isSpelled(relsEntry, relsName)) {
+    throw new ZipRefusal(relsName + ' has an unusual name and names a styles part');
+  }
+  const name = targets.length === 1 ? targetEntryName(targets[0], folder) : undefined;
+  if (!name) throw new ZipRefusal(relsName + ' does not name one styles part in the archive');
+  const entry = onlyEntry(entries, name);
+  if (!entry) return undefined;
+  const styles = readEntry(zip, entry);
+  if (!styles) throw new ZipRefusal('the styles part is not valid');
+  return styles;
+}
+
+async function readWordParts(zip) {
+  const entries = archiveEntries(zip);
+  const entry = entries && (await mainEntry(zip, entries));
+  const document = entry && readEntry(zip, entry);
+  return document && { document, styles: await readStylesPart(zip, entries, entry.name) };
 }
 `;
