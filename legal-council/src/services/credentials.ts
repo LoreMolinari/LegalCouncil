@@ -74,7 +74,7 @@ export function environmentKeyForCall(provider: string): string | undefined {
   if (problem) {
     throw new ServiceError(
       'precondition',
-      `The ${provider} key in ${ENV_NAMES[provider]} is not usable: ${problem}. Fix the variable, or store the key again with lc keys set ${provider}.`,
+      `The ${provider} credential in ${ENV_NAMES[provider]} is not usable: ${problem}. Fix the variable, or store the key again with lc keys set ${provider}.`,
     );
   }
   return key;
