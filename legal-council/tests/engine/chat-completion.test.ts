@@ -698,6 +698,17 @@ describe('ChatCompletionClient retry', () => {
     ).rejects.toThrow(/litellm request failed: socket hung up/);
   });
 
+  it('redacts a key that a transport failure quotes', async () => {
+    const impl = (async () => {
+      throw new TypeError('bad header Bearer proxy!SecretTail12345');
+    }) as unknown as typeof fetch;
+    const failure = await new ChatCompletionClient({ ...base, fetchImpl: impl })
+      .complete('s', 'u')
+      .catch((err: unknown) => String(err));
+    expect(failure).toContain('bad header [redacted]');
+    expect(failure).not.toContain('SecretTail');
+  });
+
   it('never retries after a stream has started emitting, even on a mid-stream failure', async () => {
     // The provider answers 200 and begins streaming a delta, then the connection fails.
     const { impl, captured } = streamFetch([

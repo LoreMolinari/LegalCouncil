@@ -11,7 +11,7 @@ const KEY_PATTERNS: RegExp[] = [
   /(?<![A-Za-z0-9])sk-(?:proj-)?[A-Za-z0-9_-]{8,}/g,
   /(?<![A-Za-z0-9])sk\.mlt?[.-][A-Za-z0-9._-]{8,}/g,
   /(?<![A-Za-z0-9])AIza[0-9A-Za-z_-]{30,}/g,
-  /Bearer\s+[A-Za-z0-9._~+/-]+=*/gi,
+  /Bearer\s+[\x21-\x7e]+/gi,
 ];
 
 /** The user part of a URL such as https://user:password@host, which can carry a key. */

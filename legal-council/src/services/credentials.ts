@@ -6,6 +6,7 @@
  * The API reports presence only and never returns a key.
  */
 
+import { redactSecrets } from '../core/redact.js';
 import type Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
 import {
@@ -124,7 +125,7 @@ export function isKnownProvider(provider: string): provider is (typeof KNOWN_PRO
 }
 
 function describeCause(cause: unknown): string {
-  return cause instanceof Error ? cause.message : String(cause);
+  return redactSecrets(cause instanceof Error ? cause.message : String(cause));
 }
 
 /** A keychain failure as a precondition error that says what to do, with the keychain error as its cause. */

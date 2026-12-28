@@ -83,3 +83,10 @@ describe('redactSecrets on long inputs', () => {
     expect(performance.now() - started).toBeLessThan(500);
   });
 });
+
+describe('redactSecrets on bearer keys', () => {
+  it('replaces the whole key, whatever printable characters it holds', () => {
+    const out = redactSecrets('refused: Authorization: Bearer proxy!SecretTail12345 (401)');
+    expect(out).toBe('refused: Authorization: [redacted] (401)');
+  });
+});
