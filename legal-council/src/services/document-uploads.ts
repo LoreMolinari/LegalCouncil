@@ -209,9 +209,10 @@ function safeFilename(name: string): string {
 function matchesFormat(format: DocumentFormat, data: Buffer): boolean {
   if (format === 'pdf') return data.subarray(0, 5).toString('latin1') === '%PDF-';
   if (format === 'docx') return data.subarray(0, 2).toString('latin1') === 'PK';
-  // Text: reject binary content (NUL bytes in the first kilobyte). UTF-16 is full of NUL bytes,
-  // so a UTF-16 byte order mark is accepted instead.
-  return hasUtf16Bom(data) || !data.subarray(0, 1024).includes(0);
+  // Text holds no NUL byte. UTF-16 is full of them, so its byte order mark is accepted instead,
+  // unless two NUL bytes follow: that is a UTF-32 file, which the decoder would misread.
+  if (hasUtf16Bom(data)) return !(data.length >= 4 && data[2] === 0 && data[3] === 0);
+  return !data.includes(0);
 }
 
 /** Read and parse a managed document without contacting a provider. */
