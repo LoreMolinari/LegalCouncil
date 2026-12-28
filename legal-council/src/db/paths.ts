@@ -4,11 +4,14 @@
  */
 
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 
 /** Root of all Legal Council data (database, managed documents, API token). */
 export function dataDir(): string {
-  return join(homedir(), '.legal-council');
+  const home = homedir();
+  // A relative HOME would put case data and the API token under the current folder.
+  if (!isAbsolute(home)) throw new Error('The home folder (HOME) must be an absolute path');
+  return join(home, '.legal-council');
 }
 
 /** Managed copies of uploaded documents, one folder per case. */
