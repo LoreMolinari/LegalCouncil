@@ -205,17 +205,12 @@ export function createApiServer(options: ApiServerOptions): ApiServer {
     };
 
     const reply = await matched.route.handler(ctx);
+    const download = { ...cors, ...downloadHeaders(reply) };
     if ('binary' in reply) {
-      return sendBuffer(res, reply.status, reply.binary, reply.contentType, {
-        ...cors,
-        'Content-Disposition': `attachment; filename="${reply.filename}"`,
-      });
+      return sendBuffer(res, reply.status, reply.binary, reply.contentType, download);
     }
     if ('text' in reply) {
-      const download: Record<string, string> = reply.filename
-        ? { 'Content-Disposition': `attachment; filename="${reply.filename}"` }
-        : {};
-      return sendText(res, reply.status, reply.text, reply.contentType, { ...cors, ...download });
+      return sendText(res, reply.status, reply.text, reply.contentType, download);
     }
     if (reply.status === 204) {
       res.writeHead(204, cors);
@@ -314,6 +309,11 @@ function redactingLogger(sink: (message: string) => void): (message: string) => 
  */
 function boundUrl({ family, address, port }: AddressInfo): string {
   return `http://${family === 'IPv6' ? `[${address}]` : address}:${port}`;
+}
+
+function downloadHeaders(reply: { status: number; filename?: string }): Record<string, string> {
+  const { filename } = reply;
+  return filename ? { 'Content-Disposition': `attachment; filename="${filename}"` } : {};
 }
 
 function corsHeaders(origin: string): Record<string, string> {
