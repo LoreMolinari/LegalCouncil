@@ -249,6 +249,18 @@ describe('refusals', () => {
   });
 });
 
+describe('damaged run records', () => {
+  it('refuses a run whose owner is not its worker, and changes nothing', () => {
+    fixture(releaseWorker, 'fixture-open');
+    db.prepare("UPDATE runs SET owner_pid = 2147483639 WHERE id = 'root'").run();
+    const before = ['runs', 'cost_events', 'strict_v2_attempts', ...STRICT_EVIDENCE].map(rows);
+    expect(() => release()).toThrow(/incomplete or inconsistent/);
+    expect(['runs', 'cost_events', 'strict_v2_attempts', ...STRICT_EVIDENCE].map(rows)).toEqual(
+      before,
+    );
+  });
+});
+
 describe('waiting for the run to be quiet', () => {
   it('refuses within five minutes of the last activity', () => {
     fixture(releaseWorker, 'fixture-open', 'recent');

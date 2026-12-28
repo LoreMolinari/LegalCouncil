@@ -52,6 +52,9 @@ interface StrictRow {
   state: string;
 }
 
+/** The stored attempt does not fit the run, so it cannot be closed. Nothing is written. */
+class InconsistentAttempt extends Error {}
+
 function refuse(refusal: ReleaseRefusal): ReleaseCheck {
   return { ok: false, ...refusal };
 }
@@ -101,6 +104,9 @@ export function releaseRunReservation(
         return checked;
       }),
     );
+  } catch (error) {
+    if (error instanceof InconsistentAttempt) return refuse({ reason: 'unsafe_evidence' });
+    throw error;
   } finally {
     releaseStrictV2Roots(claims);
   }
@@ -196,7 +202,7 @@ function closeAttempt(db: Database.Database, runId: string): void {
     (strict.state === 'active' || strict.state === 'draining') &&
     !fenceStrictV2DeadOwnerInTransaction(db, runId)
   )
-    throw new Error('Run release could not close the attempt');
+    throw new InconsistentAttempt('Run release could not close the attempt');
 }
 
 /** A sub-run that recorded its ruling keeps the status it reached; the others end errored. */
