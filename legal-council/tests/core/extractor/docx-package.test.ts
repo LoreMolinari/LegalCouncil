@@ -84,7 +84,12 @@ describe('DOCX main document part', () => {
   });
 
   it('refuses a second main part whose name differs only in case or in its path form', async () => {
-    for (const twin of ['WORD/DOCUMENT.XML', './word/document.xml', '/word/document.xml']) {
+    for (const twin of [
+      'WORD/DOCUMENT.XML',
+      './word/document.xml',
+      '/word/document.xml',
+      'word\\document.xml',
+    ]) {
       const parts = {
         'word/document.xml': documentXml('Uno'),
         [twin]: documentXml('Due'),
@@ -95,6 +100,17 @@ describe('DOCX main document part', () => {
         `${twin} with rels`,
       ).rejects.toThrow(/more than one/);
     }
+  });
+
+  it('refuses a second relationships part written with a backslash', async () => {
+    await expect(
+      parse({
+        '_rels/.rels': rels('word/document.xml'),
+        '_rels\\.rels': rels('word/real.xml'),
+        'word/document.xml': documentXml('Uno'),
+        'word/real.xml': documentXml('Due'),
+      }),
+    ).rejects.toThrow(/more than one _rels\/\.rels/);
   });
 
   it('reads a main part with another name, as some writers produce', async () => {
