@@ -1,7 +1,12 @@
 import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeDb, openTestDb } from '../../src/db/index.js';
-import { readConfig, settingsView, validateConfigValue } from '../../src/services/settings.js';
+import {
+  CONFIG_KEYS,
+  readConfig,
+  settingsView,
+  validateConfigValue,
+} from '../../src/services/settings.js';
 import { createApiServer } from '../../src/api/server.js';
 
 describe('litellm_base_url validation', () => {
@@ -151,5 +156,16 @@ describe('the drafting model in the settings view', () => {
     expect(settingsView(db).drafting_model).toBe('draft-model');
     vi.stubEnv('LC_CONFIG_DEFAULT_PROVIDER', 'mock');
     expect(settingsView(db).drafting_model).toBe('mock');
+  });
+});
+
+describe('the recommended LiteLLM address', () => {
+  it('suggests 127.0.0.1 rather than localhost, in the description and in errors', () => {
+    const entry = CONFIG_KEYS.find((e) => e.key === 'litellm_base_url');
+    expect(entry?.description).toContain('http://127.0.0.1:4000');
+    expect(entry?.description).not.toContain('http://localhost');
+    expect(() => validateConfigValue('litellm_base_url', 'ftp://proxy')).toThrow(
+      /e\.g\. http:\/\/127\.0\.0\.1:4000/,
+    );
   });
 });

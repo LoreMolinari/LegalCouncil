@@ -54,7 +54,7 @@ function LitellmUrlField({
         onBlur={() => void editor.commitLitellmUrl()}
         onKeyDown={blurOnEnter}
         className="legal-input font-mono text-sm"
-        placeholder="http://localhost:4000"
+        placeholder="http://127.0.0.1:4000"
         spellCheck={false}
         aria-invalid={error !== null}
         aria-describedby={describedBy}

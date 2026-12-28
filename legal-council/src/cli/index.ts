@@ -104,7 +104,7 @@ program
     'Where the API key comes from: env:VAR_NAME, a path to a key file, or keychain: to reuse the key already stored for the provider',
   )
   .option('--model <model>', 'Model used for runs (for litellm: the model name on the proxy)')
-  .option('--base-url <url>', 'LiteLLM proxy URL, e.g. http://localhost:4000 (litellm only)')
+  .option('--base-url <url>', 'LiteLLM proxy URL, e.g. http://127.0.0.1:4000 (litellm only)')
   .action(
     async (options: { provider?: string; key?: string; model?: string; baseUrl?: string }) => {
       const mode = outputMode(program);

@@ -30,7 +30,7 @@ export default {
         'Required to launch runs except with mock. With LiteLLM, use the model name configured on the proxy.',
       litellmBaseUrl: 'LiteLLM proxy URL',
       litellmBaseUrlHint:
-        'For example http://localhost:4000. A proxy cannot guarantee where the underlying model runs.',
+        'For example http://127.0.0.1:4000. Use 127.0.0.1 rather than localhost: localhost can reach another program listening on ::1. A proxy cannot guarantee where the underlying model runs.',
       engineSavedOnChange:
         'Provider, model and proxy URL are saved as soon as you change them. Runs launched afterwards use them.',
       engineSaving: 'Saving…',

@@ -53,7 +53,7 @@ export interface ChatCompletionOptions {
    * also uses it as the provider label in transcripts and cost events.
    */
   label: string;
-  /** Endpoint root, e.g. "http://localhost:4000" or "https://api.openai.com/v1". "/chat/completions" is appended. */
+  /** Endpoint root, e.g. "http://127.0.0.1:4000" or "https://api.openai.com/v1". "/chat/completions" is appended. */
   baseUrl: string;
   model: string;
   /** Sent as a bearer token only when set. A LiteLLM proxy without a master key needs none. */

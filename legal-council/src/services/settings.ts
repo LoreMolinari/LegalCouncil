@@ -40,7 +40,7 @@ export const CONFIG_KEYS: ConfigEntry[] = [
     key: 'litellm_base_url',
     default: '',
     description:
-      'LiteLLM proxy URL, e.g. http://localhost:4000. Used when default_provider is litellm.',
+      'LiteLLM proxy URL, e.g. http://127.0.0.1:4000 (not localhost, which can reach another program on ::1). Used when default_provider is litellm.',
   },
   {
     key: 'cost_cap_multiplier',
@@ -198,7 +198,7 @@ function validateLitellmBaseUrl(value: string, origin: string): void {
   if (!url || !['http:', 'https:'].includes(url.protocol)) {
     throw new ServiceError(
       'validation',
-      `Invalid litellm_base_url${origin}. Use an http or https URL, e.g. http://localhost:4000`,
+      `Invalid litellm_base_url${origin}. Use an http or https URL, e.g. http://127.0.0.1:4000`,
     );
   }
   if (url.username || url.password) {
