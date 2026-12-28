@@ -74,7 +74,8 @@ function archiveEntries(zip) {
 // An entry name as readers compare it: percent-decoded, any case, a backslash as "/", no leading
 // "/" or "." segments.
 function partKey(name) {
-  const path = decodedPath(name);
+  // Lower case before decoding too: a decoded letter can change how the one before it is lowered.
+  const path = decodedPath(name.toLowerCase());
   return (normalizedPath(path) ?? path).toLowerCase();
 }
 
@@ -195,6 +196,12 @@ async function readDocumentXml(zip) {
   const rels = readEntry(zip, relsEntry);
   if (!rels) return undefined;
   const name = await mainPartName(rels);
+  // A reader that takes names as written misses a relationships part spelled with a backslash or an
+  // escape, and reads the default main part.
+  const plain = normalizedPath(relsEntry.name)?.toLowerCase() === RELATIONSHIPS_ENTRY;
+  if (!plain && name && partKey(name) !== DOCUMENT_ENTRY) {
+    throw new ZipRefusal(RELATIONSHIPS_ENTRY + ' has an unusual name and names another main part');
+  }
   const entry = name && onlyEntry(entries, name);
   if (!entry) {
     throw new ZipRefusal('the main document part named in ' + RELATIONSHIPS_ENTRY + ' is not in the archive');

@@ -119,6 +119,30 @@ describe('DOCX main document part', () => {
     ).rejects.toThrow(/"\.\." segment/);
   });
 
+  it.each(['_rels\\.rels', '_rels/%2Erels'])(
+    'follows a relationships part named %s only to word/document.xml',
+    async (name) => {
+      const parts = {
+        'word/document.xml': documentXml('Uno'),
+        'word/real.xml': documentXml('Due'),
+      };
+      expect(await textOf({ [name]: rels('word/document.xml'), ...parts })).toBe('Uno');
+      await expect(parse({ [name]: rels('word/real.xml'), ...parts })).rejects.toThrow(
+        /unusual name/,
+      );
+    },
+  );
+
+  it('refuses twins whose lower case differs once a letter is decoded', async () => {
+    await expect(
+      parse({
+        '_rels/.rels': rels('word/a\u03a3%41.xml'),
+        'word/a\u03a3%41.xml': documentXml('Uno'),
+        'word/a\u03c2%41.xml': documentXml('Due'),
+      }),
+    ).rejects.toThrow(/more than one/);
+  });
+
   it('refuses a percent-encoded target when both spellings are in the archive', async () => {
     await expect(
       parse({
