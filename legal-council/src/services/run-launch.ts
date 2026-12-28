@@ -16,7 +16,7 @@ import { parseGlobalBudget } from '../types/global-budget.js';
 import { isLaunchProvider } from './credentials.js';
 import { readConfig } from './settings.js';
 import { ServiceError } from './errors.js';
-import { MAX_COST_CAP_USD, findProcedure } from './run-setup.js';
+import { MAX_COST_CAP_USD, findProcedure, validateAxes } from './run-setup.js';
 import { requireFinalizedDossier } from './run-estimate.js';
 import {
   DIRECT_ENDPOINTS,
@@ -92,12 +92,14 @@ export async function validateLaunch(
   }
   const provider = options.provider ?? modelFromSettings(settingsReading ?? readConfig(db));
   const profile = JSON.parse(stored.profile_json || '{}') as SimulationProfile;
+  const axes = JSON.parse(run.axes_json) as unknown;
+  validateAxes(axes, false);
   return {
     registry: options.registry,
     run,
     procedure: procedureForProfile(procedure, profile),
     profile,
-    axes: JSON.parse(run.axes_json) as unknown,
+    axes,
     storedProfileJson: stored.profile_json,
     storedCostEstimate: stored.cost_estimate_usd,
     dossierFingerprint: fingerprintLaunchDossier(dossier),

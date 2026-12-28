@@ -191,6 +191,28 @@ describe('Cost Estimation', () => {
     expect(estimateCost(base).priced_model).toBeNull();
   });
 
+  it('counts the axis text every prompt carries', () => {
+    const base = {
+      procedure: SAMPLE_PROCEDURE,
+      profile: PROFILE,
+      dossier: DOSSIER,
+      axes: [],
+      n_runs: 1,
+      modelId: 'gpt-6-astra',
+    };
+    const axis = {
+      kind: 'judge' as const,
+      derived_value: 'measured',
+      label: 'Measured Judge',
+      user_override: true,
+      effective_value: 'measured',
+      prompt_fragment: 'Il giudice valuta ogni prova con attenzione. '.repeat(40),
+    };
+    const without = estimateCost(base);
+    const withAxis = estimateCost({ ...base, axes: [axis] });
+    expect(withAxis.input_tokens).toBeGreaterThan(without.input_tokens);
+  });
+
   it('counts every round and every party, and its breakdown adds up to the total', () => {
     const withRounds = {
       ...SAMPLE_PROCEDURE,

@@ -76,21 +76,47 @@ function parseProfile(
   return profile;
 }
 
-/** Each supplied axis must be a complete Axis: the run engine reads every field. */
-function validateAxes(axes: unknown): void {
+const AXIS_KEYS = ['kind', ...AXIS_TEXT_FIELDS, 'user_override'];
+/** The longest text a new run accepts per axis field; derived axes stay well inside it. */
+const AXIS_TEXT_LIMITS: Record<(typeof AXIS_TEXT_FIELDS)[number], number> = {
+  derived_value: 200,
+  label: 200,
+  effective_value: 200,
+  prompt_fragment: 2_000,
+};
+
+/**
+ * Each supplied axis must be a complete Axis with exactly its documented fields, one axis per
+ * kind: the run engine reads every field and the launch refuses anything else. New setups also
+ * limit each text; a stored run keeps the text it was created with.
+ */
+export function validateAxes(axes: unknown, limitText = true): void {
   if (axes === undefined) return;
   if (!Array.isArray(axes)) throw new ServiceError('validation', 'axes must be an array');
+  const kinds = new Set<unknown>();
   axes.forEach((axis: unknown, index) => {
-    const problem = `axes[${index}] must be an object with kind (${AXIS_KINDS.join(', ')}), ${AXIS_TEXT_FIELDS.join(', ')} as strings and user_override as a boolean`;
+    const problem = `axes[${index}] must be an object with exactly kind (${AXIS_KINDS.join(', ')}, each kind once), ${AXIS_TEXT_FIELDS.join(', ')} as strings and user_override as a boolean`;
     if (typeof axis !== 'object' || axis === null || Array.isArray(axis))
       throw new ServiceError('validation', problem);
     const fields = axis as Record<string, unknown>;
+    const keys = Object.keys(fields);
     if (
+      keys.length !== AXIS_KEYS.length ||
+      keys.some((key) => !AXIS_KEYS.includes(key)) ||
       !AXIS_KINDS.includes(fields.kind as string) ||
+      kinds.has(fields.kind) ||
       typeof fields.user_override !== 'boolean' ||
       AXIS_TEXT_FIELDS.some((name) => typeof fields[name] !== 'string')
     )
       throw new ServiceError('validation', problem);
+    kinds.add(fields.kind);
+    if (!limitText) return;
+    for (const name of AXIS_TEXT_FIELDS)
+      if ((fields[name] as string).length > AXIS_TEXT_LIMITS[name])
+        throw new ServiceError(
+          'validation',
+          `axes[${index}].${name} must be at most ${AXIS_TEXT_LIMITS[name]} characters`,
+        );
   });
 }
 
@@ -136,7 +162,7 @@ export function findProcedure(procedureId: string): ProcedureDefinition {
  * The one validator for what a caller asks a run to be: run count, cost cap, axes and profile. Throws a
  * validation error before anything is written. Returns the profile with defaults applied.
  */
-export function validateSetup(setup: RunSetup): SimulationProfile {
+export function validateSetup(setup: RunSetup, stored = false): SimulationProfile {
   if (!Number.isInteger(setup.nRuns) || setup.nRuns < 1 || setup.nRuns > MAX_RUNS_PER_SIMULATION) {
     throw new ServiceError(
       'validation',
@@ -152,6 +178,6 @@ export function validateSetup(setup: RunSetup): SimulationProfile {
       `cost_cap_usd must be a positive number up to ${MAX_COST_CAP_USD}`,
     );
   }
-  validateAxes(setup.axes);
+  validateAxes(setup.axes, !stored);
   return parseProfile(setup.profile);
 }

@@ -96,6 +96,10 @@ describe('run setup validation', () => {
       [{ kind: 'judge' }],
       [{ ...validAxis('judge'), kind: 'weather' }],
       [{ ...validAxis('judge'), user_override: 'no' }],
+      [{ ...validAxis('judge'), extra: 'x' }],
+      [validAxis('judge'), validAxis('judge')],
+      [{ ...validAxis('judge'), label: 'x'.repeat(201) }],
+      [{ ...validAxis('judge'), prompt_fragment: 'x'.repeat(2_001) }],
     ]) {
       const res = await call('POST', '/cases/civil-case/runs', {
         procedure_id: 'civil_ordinary',
@@ -124,7 +128,11 @@ describe('run setup validation', () => {
       procedure_id: 'civil_ordinary',
       n_runs: 1,
       profile: { fidelity: 'compressed', length: 'concise' },
-      axes: [validAxis('judge'), validAxis('opposing'), validAxis('procedural')],
+      axes: [
+        { ...validAxis('judge'), label: 'x'.repeat(200) },
+        { ...validAxis('opposing'), prompt_fragment: 'x'.repeat(2_000) },
+        validAxis('procedural'),
+      ],
     });
     expect(res.status).toBe(201);
   });

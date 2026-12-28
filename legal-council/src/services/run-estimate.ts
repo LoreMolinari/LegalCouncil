@@ -138,10 +138,11 @@ export function requireFinalizedDossier(db: Database.Database, caseId: string) {
 }
 
 /** Validate a setup and estimate it, loading the procedure and dossier once. */
-function prepareSetup(db: Database.Database, caseId: string, setup: RunSetup) {
+/** A stored setup keeps the axis text it was created with; new setups get the text limits. */
+function prepareSetup(db: Database.Database, caseId: string, setup: RunSetup, stored = false) {
   const case_ = getCaseById(db, caseId);
   if (!case_) throw new ServiceError('not_found', `Case not found: ${caseId}`);
-  const profile = validateSetup(setup);
+  const profile = validateSetup(setup, stored);
   const procedure = findProcedure(setup.procedureId);
   if (procedure.type !== case_.procedure_type) {
     throw new ServiceError(
@@ -193,13 +194,18 @@ export function estimatePendingRun(db: Database.Database, runId: string): RunEst
   if (!run) throw new ServiceError('not_found', `Run not found: ${runId}`);
   if (run.parent_run_id !== null || run.status !== 'pending')
     throw new ServiceError('conflict', 'Only a pending root run can be estimated');
-  return estimateRun(db, run.case_id, {
-    procedureId: run.procedure_id,
-    nRuns: run.n_runs,
-    profile: JSON.parse(run.profile_json || '{}') as RunSetup['profile'],
-    axes: JSON.parse(run.axes_json) as RunSetup['axes'],
-    capUsd: run.cost_cap_usd,
-  });
+  return prepareSetup(
+    db,
+    run.case_id,
+    {
+      procedureId: run.procedure_id,
+      nRuns: run.n_runs,
+      profile: JSON.parse(run.profile_json || '{}') as RunSetup['profile'],
+      axes: JSON.parse(run.axes_json) as RunSetup['axes'],
+      capUsd: run.cost_cap_usd,
+    },
+    true,
+  ).estimate;
 }
 
 /** Create a pending run. Also returns the estimate it was created with and the cap it stored. */

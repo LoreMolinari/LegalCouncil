@@ -83,8 +83,14 @@ export function estimateCost(params: {
   const { profile, dossier, n_runs, modelId } = params;
 
   const pricingDate = new Date().toISOString().slice(0, 10);
+  // Every prompt carries the dossier and the axis text.
   const dossierTokens = estimateTextTokens(
-    `${dossier.facts} ${dossier.issues} ${dossier.timeline}`,
+    [
+      dossier.facts,
+      dossier.issues,
+      dossier.timeline,
+      ...params.axes.flatMap((axis) => [axis.label, axis.effective_value, axis.prompt_fragment]),
+    ].join(' '),
   );
   const inputTextMultiplier = modelId
     ? (findModelEntry(modelId)?.tokenEstimate?.inputTextMultiplier ?? 1)
