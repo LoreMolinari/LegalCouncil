@@ -7,7 +7,7 @@ Use Settings in the GUI or `node dist/cli/index.js config` from `legal-council/`
 | `mock` | Runs offline. No model or key is required. |
 | `openai` | Set `default_model` and supply `OPENAI_API_KEY` or a keychain key. |
 | `anthropic` | Set `default_model` and supply a workspace-scoped `ANTHROPIC_API_KEY` or keychain key. The client uses Anthropic's OpenAI-compatible endpoint and does not set a workspace header. |
-| `litellm` | Set `default_model` and `litellm_base_url`. Supply `LITELLM_API_KEY` or a keychain key if the proxy requires one. The proxy may send data to another provider. |
+| `litellm` | Set `default_model` and `litellm_base_url`. Supply `LITELLM_API_KEY` or a keychain key if the proxy requires one. The proxy may send data to another provider. A model whose last part is `mock` (such as `openai/mock`) is refused when you estimate, create or launch a run, because it would be priced as free; use the `mock` provider for offline runs. |
 
 For example, to select Anthropic and enter its key at a masked prompt:
 

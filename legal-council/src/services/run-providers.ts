@@ -117,6 +117,19 @@ export async function draftingTargetFromSettings(
 }
 
 /**
+ * Refuses a LiteLLM model whose last segment is `mock`. The price table resolves it to the free
+ * offline entry, so a new run would estimate, reserve and record its catalogue cost as zero.
+ * Stored runs still replay: only new setups and launches call this.
+ */
+export function assertPricedProxyModel(provider: string, model: string): void {
+  if (provider === 'litellm' && model.slice(model.lastIndexOf('/') + 1) === 'mock')
+    throw new ServiceError(
+      'precondition',
+      `The LiteLLM model "${model}" matches the free offline mock price. Choose the model the proxy routes to in Settings, or use the mock provider for offline runs.`,
+    );
+}
+
+/**
  * The output budget run calls send for this model: the catalogue's per-model override
  * when present, otherwise the default cap. Estimates and launches share it.
  */

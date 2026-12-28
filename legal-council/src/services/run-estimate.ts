@@ -13,7 +13,7 @@ import { deriveAxesFromDossier } from '../engine/axis-derivation.js';
 import { readConfig } from './settings.js';
 import { ServiceError } from './errors.js';
 import { MAX_COST_CAP_USD, findProcedure, validateSetup, type RunSetup } from './run-setup.js';
-import { runOutputTokens } from './run-providers.js';
+import { assertPricedProxyModel, runOutputTokens } from './run-providers.js';
 import {
   boundStrictV2Pricing,
   estimateStrictV2ProxyPricing,
@@ -155,6 +155,7 @@ function prepareSetup(db: Database.Database, caseId: string, setup: RunSetup) {
   const settings = readConfig(db);
   const provider = settings.default_provider.value;
   const model = provider === 'mock' ? 'mock' : settings.default_model.value.trim();
+  assertPricedProxyModel(provider, model);
   const window = strictLaunchWindow(provider, model, {
     nRuns: setup.nRuns,
     actorsPerTurn: procedure.roles.length,

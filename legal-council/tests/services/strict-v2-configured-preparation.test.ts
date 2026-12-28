@@ -515,6 +515,17 @@ describe('strict configured launch preparation', () => {
     },
   );
 
+  it('refuses a LiteLLM mock model configured after the run was created', async () => {
+    configure('litellm', 'gpt-6-astra');
+    setConfigValue(db, 'litellm_base_url', 'http://127.0.0.1:5671/v1');
+    const run = pending();
+    setConfigValue(db, 'default_model', 'openai/mock');
+    await expect(prepareStrictV2ConfiguredLaunch(db, run.id, registry, window)).rejects.toThrow(
+      /LiteLLM model .*mock/,
+    );
+    expect(getRunById(db, run.id)?.status).toBe('pending');
+  });
+
   it('rejects an unsafe LiteLLM endpoint without reserving', async () => {
     configure('litellm', 'proxy-alias');
     // Settings now refuse plain http to a remote host; store it directly as an older writer could.

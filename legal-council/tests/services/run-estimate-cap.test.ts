@@ -98,4 +98,20 @@ describe('suggested cap and the per-call reservation', () => {
     });
     expect(getRunById(db, run.id)?.status).toBe('pending');
   });
+
+  it.each(['mock', 'openai/mock'])(
+    'refuses a LiteLLM model %s that matches the free offline entry',
+    (model) => {
+      configure('litellm', model);
+      const refusal = expect.objectContaining({
+        code: 'precondition',
+        message: expect.stringMatching(/LiteLLM model .*mock/),
+      });
+      expect(() => estimateRun(db, 'case', setup)).toThrow(refusal);
+      expect(() => createRunRecord(db, 'case', { ...setup, capUsd: 100 })).toThrow(refusal);
+      expect(db.prepare('SELECT count(*) FROM runs').pluck().get()).toBe(0);
+      configure('litellm', 'openai/mockingbird');
+      expect(estimateRun(db, 'case', setup).cost_estimate_usd).toBeGreaterThan(0);
+    },
+  );
 });

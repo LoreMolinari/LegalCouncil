@@ -19,7 +19,7 @@ import { environmentKey } from './credentials.js';
 import { ServiceError } from './errors.js';
 import { LaunchRegistry } from './launch-registry.js';
 import { assertLaunchWithinGlobalBudget, validateLaunch } from './run-launch.js';
-import { runOutputTokens } from './run-providers.js';
+import { assertPricedProxyModel, runOutputTokens } from './run-providers.js';
 import { readConfig } from './settings.js';
 import {
   deriveStrictProviderCredentialScope,
@@ -74,6 +74,7 @@ export async function prepareStrictV2ConfiguredLaunch(
       'precondition',
       'Strict configured preparation requires a configured HTTP provider',
     );
+  assertPricedProxyModel(providerName, model);
 
   const launch = await validateLaunch(db, runId, { registry, capUsd }, log);
   try {
