@@ -33,6 +33,7 @@ In messages, `lc` means `node dist/cli/index.js`, run from `legal-council/`.
 | --- | --- |
 | `No model is selected` | Set a default model in Settings, or run `config set default_model <model>` |
 | `No ... key is configured` | Run `keys set <provider>`, or set the provider's environment variable |
+| `The ... key is not in the OS keychain` | A key was stored before, but the keychain does not hold it, for example [after an update](providers.md#enter-keys-again-after-an-update). Enter it again in Settings or with `keys set <provider>`. If a LiteLLM proxy needs no key, run `keys remove litellm` instead |
 | The OS keychain is unavailable | Unlock the keychain and try again, or use the environment variable for this session. On Linux, a Secret Service such as GNOME Keyring or KWallet must be running |
 | `LiteLLM is selected but no proxy URL is set` | Set the proxy URL in Settings, or run `config set litellm_base_url <url>` |
 | A setting cannot be edited in the page | An environment variable controls it. Remove the variable and restart the server |

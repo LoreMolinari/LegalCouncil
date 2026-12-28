@@ -279,8 +279,9 @@ export async function removeProviderKey(db: Database.Database, provider: string)
  * AI drafting). If the keychain cannot be read for it while it has a recorded key and no
  * environment variable, that is a precondition error that says to unlock the keychain or
  * set the variable, with the keychain error as its cause; it is not reported as a missing
- * key. The same failure for another provider is logged as a warning and that provider is
- * skipped, so an entry the caller does not need cannot block it.
+ * key. A recorded key that the keychain does not hold is a precondition error too, which says to
+ * enter the key again. Another provider is skipped in both cases, with a warning when its entry
+ * cannot be read, so an entry the caller does not need cannot block it.
  *
  * `log` (optional) is an injection point so the API server can route warnings through its
  * logger instead of writing to the console behind the server's back.
@@ -308,6 +309,11 @@ export async function loadProviderKeysIntoEnvironment(
     if (key) {
       process.env[envName] = key;
       loadedFromKeychain.add(envName);
+    } else if (provider === providerInUse) {
+      throw new ServiceError(
+        'precondition',
+        `The ${provider} key is not in the OS keychain, although one was stored before. Enter it again in Settings or with lc keys set ${provider}, or set ${envName} for this session.`,
+      );
     }
   }
 }

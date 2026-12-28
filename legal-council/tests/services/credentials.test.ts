@@ -230,6 +230,26 @@ describe('Key handling', () => {
     await removeProviderKey(db, 'litellm');
   });
 
+  it('says how to enter a recorded key again when the keychain no longer holds it', async () => {
+    await storeProviderKey(db, 'litellm', 'sk-proxy-lost');
+    entries.clear();
+    const failure = await loadProviderKeysIntoEnvironment(db, 'litellm').catch(
+      (err: unknown) => err,
+    );
+    expect(failure).toBeInstanceOf(ServiceError);
+    expect(failure).toMatchObject({ code: 'precondition' });
+    const { message } = failure as ServiceError;
+    expect(message).toContain('litellm key is not in the OS keychain');
+    expect(message).toContain('lc keys set litellm');
+    expect(message).toContain('LITELLM_API_KEY');
+    expect(process.env.LITELLM_API_KEY).toBeUndefined();
+
+    // Another provider's lost key does not matter to the caller, and removing the record clears it.
+    await expect(loadProviderKeysIntoEnvironment(db, 'openai')).resolves.toBeUndefined();
+    expect(await removeProviderKey(db, 'litellm')).toBe(true);
+    await expect(loadProviderKeysIntoEnvironment(db, 'litellm')).resolves.toBeUndefined();
+  });
+
   it('warns and skips a provider the caller does not need when its keychain entry cannot be read', async () => {
     await storeProviderKey(db, 'litellm', 'sk-proxy-not-needed');
     delete process.env.LITELLM_API_KEY;
