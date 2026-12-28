@@ -113,6 +113,38 @@ describe('DOCX main document part', () => {
     ).rejects.toThrow(/more than one/);
   });
 
+  describe.each([
+    'word/doc.xml',
+    'word/doc%23.xml',
+    'word/doc%3F.xml',
+    'word/doc%.xml',
+    'word/a%FF.xml',
+  ])('a main part named %s', (name) => {
+    it.each([
+      ['upper case', name.toUpperCase()],
+      ['a leading slash', `/${name}`],
+      ['a leading ./', `./${name}`],
+      ['a dot segment', name.replace('/', '/./')],
+      ['a parent segment', name.replace('/', '/x/../')],
+      ['a backslash', name.replace('/', '\\')],
+      ['an encoded letter', name.replace('/', '/../%77ord/')],
+      ['an encoded slash', name.replace('/', '%2F')],
+    ])('is refused next to a twin with %s', async (_, twin) => {
+      await expect(
+        parse({
+          '_rels/.rels': rels(name),
+          [name]: documentXml('Uno'),
+          [twin]: documentXml('Due'),
+        }),
+      ).rejects.toThrow(/more than one/);
+    });
+
+    it('is read when it is the only one, also with a leading slash', async () => {
+      const parts = { '_rels/.rels': rels(`/${name}`), [`/${name}`]: documentXml('Uno') };
+      expect(await textOf(parts)).toBe('Uno');
+    });
+  });
+
   it.each(['word/%64ocument.xml', 'word/100%.xml'])('reads the one part %s names', async (name) => {
     const entry = name.replace('%64', 'd');
     const text = await textOf({ '_rels/.rels': rels(name), [entry]: documentXml('Uno') });

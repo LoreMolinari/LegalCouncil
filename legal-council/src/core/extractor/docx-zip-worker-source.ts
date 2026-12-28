@@ -70,19 +70,17 @@ function archiveEntries(zip) {
 // An entry name as readers compare it: percent-decoded, any case, a backslash as "/", no leading
 // "/" or "." segments.
 function partKey(name) {
-  let decoded = name;
-  try {
-    decoded = decodeURIComponent(name);
-  } catch {
-    // Not valid percent-encoding, so the name is taken as written.
-  }
+  const decoded = name.replace(/(?:%[0-9a-f]{2})+/gi, (escapes) =>
+    Buffer.from(escapes.replace(/%/g, ''), 'hex').toString('utf8'),
+  );
   const path = decoded.replace(/\\/g, '/');
-  return (targetEntryName(path) ?? path).toLowerCase();
+  return (normalizedPath(path) ?? path).toLowerCase();
 }
 
 // The one entry for this part, or undefined when there is none.
 function onlyEntry(entries, name) {
-  const found = entries.filter((entry) => partKey(entry.name) === partKey(name));
+  const key = partKey(name);
+  const found = entries.filter((entry) => partKey(entry.name) === key);
   if (found.length > 1) throw new ZipRefusal('the archive has more than one ' + name);
   return found[0];
 }
@@ -135,16 +133,22 @@ function readEntry(zip, entry) {
   return inflateBounded(data, entry);
 }
 
-// A relationship target as an archive entry name, or undefined when it is not inside the archive.
-function targetEntryName(target) {
-  if (/[\\?#]/.test(target) || /^[a-z][a-z0-9+.-]*:/i.test(target)) return undefined;
+// A path without empty and "." segments and with ".." applied, or undefined when nothing is left or
+// it leaves the archive.
+function normalizedPath(path) {
   const segments = [];
-  for (const segment of target.split('/')) {
+  for (const segment of path.split('/')) {
     if (segment === '' || segment === '.') continue;
     if (segment !== '..') segments.push(segment);
     else if (segments.pop() === undefined) return undefined;
   }
   return segments.length > 0 ? segments.join('/') : undefined;
+}
+
+// A relationship target as an archive entry name, or undefined when it is not inside the archive.
+function targetEntryName(target) {
+  if (/[\\?#]/.test(target) || /^[a-z][a-z0-9+.-]*:/i.test(target)) return undefined;
+  return normalizedPath(target);
 }
 
 // The entry name of the one main document part the package relationships declare, or undefined
