@@ -105,6 +105,19 @@ describe('managed file writes and removals', () => {
     }
   });
 
+  it('creates nothing through a linked data folder', async () => {
+    newCase('linked-data');
+    const home = mkdtempSync(join(outside, 'home-'));
+    const elsewhere = mkdtempSync(join(outside, 'elsewhere-'));
+    await fs.symlink(elsewhere, join(home, '.legal-council'), 'dir');
+    vi.stubEnv('HOME', home);
+    expect(() => uploadDocument(db, 'linked-data', input('a.txt'))).toThrow(/symbolic links/);
+    await expect(uploadDocumentWithText(db, 'linked-data', input('a.txt'))).rejects.toThrow(
+      /symbolic links/,
+    );
+    expect(await fs.readdir(elsewhere)).toEqual([]);
+  });
+
   it('never writes through an existing file or link at the target', async () => {
     newCase('write-planted-link');
     fixedUuid.value = '00000000-0000-4000-8000-000000000001';
