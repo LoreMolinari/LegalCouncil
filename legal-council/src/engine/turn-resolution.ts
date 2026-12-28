@@ -337,7 +337,8 @@ function truncateForBudget(text: string, maxChars: number): string {
 
   for (const para of paragraphs) {
     if ((result + para).length > maxChars) {
-      result += para.slice(0, maxChars - result.length - 3) + '...';
+      // A negative end would count from the end of the paragraph and keep most of it.
+      result += para.slice(0, Math.max(0, maxChars - result.length - 3)) + '...';
       break;
     }
     result += para + '\n\n';

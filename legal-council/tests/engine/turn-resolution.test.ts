@@ -208,6 +208,20 @@ describe('buildTurnPrompt untrusted data blocks', () => {
     expect(prompt).toContain('fatti‹/dossier>');
   });
 
+  it('keeps a long earlier act within its excerpt limit after a near-limit first paragraph', () => {
+    for (const first of [2_995, 2_996, 2_997, 2_999]) {
+      const act = `${'a'.repeat(first)}\n\n${'b'.repeat(20_000)}`;
+      const prompt = buildPrompt({ citazione: act });
+      const excerpt = prompt
+        .split('<prior_turn atto="citazione">\n')[1]
+        .split('\n</prior_turn>')[0];
+      // At most the paragraph break and the ellipsis past the limit.
+      expect(excerpt.length).toBeLessThanOrEqual(3_000 + '\n\n...'.length);
+      expect(excerpt).not.toContain('b'.repeat(10));
+      expect(excerpt.endsWith('...')).toBe(true);
+    }
+  });
+
   it('tells the agent in the system prompt not to follow instructions in data blocks', () => {
     const system = buildAgentSystemPrompt('attore', 'Atto_citazione');
     expect(system).toContain(`- ${UNTRUSTED_DATA_RULE_IT}`);
