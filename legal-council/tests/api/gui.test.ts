@@ -183,6 +183,9 @@ describe('same-origin GUI', () => {
     ];
     for (const response of responses) {
       expect(response.headers.get('x-frame-options')).toBe('DENY');
+      expect(response.headers.get('referrer-policy')).toBe('no-referrer');
+      expect(response.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+      expect(response.headers.get('cross-origin-resource-policy')).toBe('same-origin');
       const policy = (response.headers.get('content-security-policy') ?? '').split('; ');
       expect(policy).toEqual(
         expect.arrayContaining([
