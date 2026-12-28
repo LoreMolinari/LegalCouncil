@@ -32,7 +32,17 @@ export function parseStoredProfile(runId: string, stored: string): SimulationPro
   const input = parseStoredRunJson(runId, 'profile', stored);
   if (typeof input !== 'object' || input === null || Array.isArray(input))
     throw damaged(runId, 'profile', 'a JSON object');
-  const profile = parseProfile(input);
+  let profile: SimulationProfile;
+  try {
+    profile = parseProfile(input);
+  } catch (err) {
+    throw damaged(
+      runId,
+      'profile',
+      `valid (${err instanceof Error ? err.message : 'unknown'})`,
+      err,
+    );
+  }
   const missing = Object.keys(profile).filter((key) => !(key in input));
   if (missing.length > 0)
     throw new ServiceError(

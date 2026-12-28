@@ -42,7 +42,9 @@ function pendingRun(): string {
 
 const corrupt = (runId: string) => ({
   code: 'precondition',
-  message: expect.stringMatching(new RegExp(`of run ${runId} is not (valid JSON|a JSON object)`)),
+  message: expect.stringMatching(
+    new RegExp(`of run ${runId} is not (valid JSON|a JSON object|valid \\()`),
+  ),
 });
 
 describe('a corrupt stored JSON column', () => {
@@ -72,21 +74,19 @@ describe('a corrupt stored JSON column', () => {
     },
   );
 
-  it.each([
-    ['null', 'precondition'],
-    ['[]', 'precondition'],
-    ['', 'precondition'],
-    ['{"fidelity":"invalid"}', 'validation'],
-  ])('refuses to estimate or launch a pending run whose profile is "%s"', async (profile, code) => {
-    const runId = pendingRun();
-    db.prepare('UPDATE runs SET profile_json = ? WHERE id = ?').run(profile, runId);
-    const refusal = expect.objectContaining(code === 'precondition' ? corrupt(runId) : { code });
-    expect(() => estimatePendingRun(db, runId)).toThrow(refusal);
-    await expect(
-      validateLaunch(db, runId, { registry, provider: model }, () => {}),
-    ).rejects.toEqual(refusal);
-    expect(getRunById(db, runId)?.status).toBe('pending');
-  });
+  it.each([['null'], ['[]'], [''], ['{"fidelity":"invalid"}']])(
+    'refuses to estimate or launch a pending run whose profile is "%s"',
+    async (profile) => {
+      const runId = pendingRun();
+      db.prepare('UPDATE runs SET profile_json = ? WHERE id = ?').run(profile, runId);
+      const refusal = expect.objectContaining(corrupt(runId));
+      expect(() => estimatePendingRun(db, runId)).toThrow(refusal);
+      await expect(
+        validateLaunch(db, runId, { registry, provider: model }, () => {}),
+      ).rejects.toEqual(refusal);
+      expect(getRunById(db, runId)?.status).toBe('pending');
+    },
+  );
 });
 
 async function refusal(runId: string, capUsd?: number): Promise<unknown[]> {
