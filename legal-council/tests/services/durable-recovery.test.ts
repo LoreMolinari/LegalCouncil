@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyMigrations } from '../../src/db/migrations.js';
 import { applyDurableSchema } from '../../src/db/durable-schema.js';
 import { eraseCase } from '../../src/db/case-erasure.js';
+import { hasRunningRun } from '../../src/db/runs.js';
 import {
   markDurableOrphaned,
   observeDurableRecovery,
@@ -237,6 +238,15 @@ describe('durable-aware recovery', () => {
 
     expect(eraseCase(db, 'case')).toBe('erased');
     expect(db.prepare("SELECT COUNT(*) FROM runs WHERE case_id = 'case'").pluck().get()).toBe(0);
+  });
+
+  it('does not count the children it preserved as running simulations of the case', () => {
+    setup(db);
+    start(db);
+    expect(hasRunningRun(db, 'case')).toBe(true);
+    dead();
+    expect(recover(db)).toBe(1);
+    expect(hasRunningRun(db, 'case')).toBe(false);
   });
 
   it('still refuses a running child whose root has no durable record', () => {
