@@ -99,8 +99,8 @@ program
     'openai',
   )
   .option(
-    '--key <key>',
-    'API key, a path to a key file, env:VAR_NAME, or keychain: to reuse the key already stored for the provider',
+    '--key <source>',
+    'Where the API key comes from: env:VAR_NAME, a path to a key file, or keychain: to reuse the key already stored for the provider',
   )
   .option('--model <model>', 'Model used for runs (for litellm: the model name on the proxy)')
   .option('--base-url <url>', 'LiteLLM proxy URL, e.g. http://localhost:4000 (litellm only)')

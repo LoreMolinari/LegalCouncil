@@ -59,7 +59,7 @@ The examples use `node dist/cli/index.js`. The package also names this program `
 
 | Command | What it does |
 | --- | --- |
-| `setup` | Sets the provider, model, proxy URL, and key in one step |
+| `setup` | Sets the provider, model, proxy URL, and key in one step. `--key` takes `env:VAR_NAME`, a key file, or `keychain:`, never the key itself |
 | `db init` | Creates the database and applies migrations. Other commands also do this when needed |
 | `demo seed [--case civil\|penal\|all]` | Adds the demo cases, with finalized dossiers and pending runs |
 | `cases create <type> <role> <date>` | Creates a case. `type` is `civil` or `penal`, `date` is `YYYY-MM-DD` |
@@ -77,7 +77,7 @@ The examples use `node dist/cli/index.js`. The package also names this program `
 | `insights show <case> [--regenerate]` | Shows the analysis, or rebuilds it from completed runs |
 | `insights export <case> <format> [--output <file>]` | Exports the analysis as `json`, `md`, or `txt` |
 | `corpus build <file>`, `corpus demo`, `corpus status` | Loads or describes the local store of law articles. Runs do not use it yet |
-| `keys set\|list\|remove` | Manages provider keys in the OS keychain |
+| `keys set\|list\|remove` | Manages provider keys in the OS keychain. `keys set <provider>` prompts for the key or reads it from stdin; it also takes `env:VAR_NAME` or a key file |
 | `config show\|set\|reset` | Manages [settings](configuration.md) |
 | `serve` | Starts the local API and the web interface |
 | `room attach <run>`, `room start <case>` | Follows a run in the terminal through the local API |

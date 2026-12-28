@@ -20,8 +20,9 @@ import { keyListLines } from './render.js';
 import { fail } from './fail.js';
 
 /**
- * Resolve the value given to `setup --key`: a file path, `env:VAR`, or a literal.
- * Returns undefined for `keychain:`, meaning the existing keychain entry is used.
+ * Resolve the value given to `setup --key`: a file path or `env:VAR`. Returns undefined for
+ * `keychain:`, meaning the existing keychain entry is used. Anything else is refused, never
+ * returned as the key: a key file that has just disappeared must not be stored as a key.
  */
 export async function resolveSetupKey(input: string): Promise<string | undefined> {
   if (input.startsWith('keychain:')) return undefined;
@@ -32,7 +33,10 @@ export async function resolveSetupKey(input: string): Promise<string | undefined
     return value;
   }
   if (existsSync(input)) return readFileSync(input, 'utf-8').trim();
-  return input;
+  // The input is not quoted: it may be a key typed by mistake.
+  throw new Error(
+    'the key input must be env:VAR_NAME, keychain: or the path of an existing key file',
+  );
 }
 
 /**
@@ -82,8 +86,10 @@ export function registerKeysCommands(program: Command): void {
   // ─── keys set ──────────────────────────────────────────────────────────
 
   keysCmd
-    .command('set <provider> [key]')
-    .description('Store an API key in the OS keychain (prompted or read from stdin when omitted)')
+    .command('set <provider> [source]')
+    .description(
+      'Store an API key in the OS keychain. source is env:VAR_NAME or a key file; when omitted, the key is prompted for or read from stdin',
+    )
     .option('--label <label>', 'Optional human-readable label')
     .option('--json', 'Output as JSON')
     .action(
