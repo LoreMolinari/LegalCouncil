@@ -57,11 +57,11 @@ describe('lc runs release', () => {
     const out = stripAnsi(result.stdout);
     expect(result.status, result.stderr).toBe(0);
     expect(out).toMatch(/^Run: +root$/m);
-    expect(out).toMatch(/^Cost cap: +2 USD$/m);
-    expect(out).toMatch(/^Recorded spend: +0\.5 USD$/m);
-    expect(out).toMatch(/^Added as spent: +1\.5 USD/m);
+    expect(out).toMatch(/^Cost cap: +\$2\.0000$/m);
+    expect(out).toMatch(/^Recorded spend: +\$0\.5000$/m);
+    expect(out).toMatch(/^Added as spent: +\$1\.5000 \(/m);
     expect(out).toMatch(/provider may still bill calls that were already sent/);
-    expect(out).toMatch(/Released\. The run is errored and counts 2 USD as spent\./);
+    expect(out).toMatch(/Released\. The run is errored and counts \$2\.0000 as spent\./);
     expect(rootStatus()).toBe('errored');
 
     const again = await atTerminal('root\n', 'runs', 'release', 'root');

@@ -10,15 +10,16 @@ import { fail } from '../fail.js';
 import { escapeControl } from '../format.js';
 import { promptLine } from '../launch-confirm.js';
 import { outputMode, printLines, type OutputMode } from '../output.js';
+import { formatCurrency } from '../utils.js';
 
 type Amounts = ReturnType<typeof previewRunRelease>;
 
 function summaryLines(runId: string, amounts: Amounts): string[] {
   return [
     `Run:             ${escapeControl(runId)}`,
-    `Cost cap:        ${amounts.capUsd} USD`,
-    `Recorded spend:  ${amounts.recordedSpendUsd} USD`,
-    `Added as spent:  ${amounts.conservativeChargeUsd} USD (not reported by the provider)`,
+    `Cost cap:        ${formatCurrency(amounts.capUsd)}`,
+    `Recorded spend:  ${formatCurrency(amounts.recordedSpendUsd)}`,
+    `Added as spent:  ${formatCurrency(amounts.conservativeChargeUsd)} (not reported by the provider)`,
     '',
     'WARNING: the provider may still bill calls that were already sent. Releasing does not cancel them.',
     'The run ends as errored and counts its full cap as spent. It cannot be resumed, and this cannot be undone.',
@@ -45,7 +46,9 @@ async function release(db: Database.Database, mode: OutputMode, runId: string): 
   }
   const amounts = releaseRun(db, runId, registry);
   const counted = amounts.recordedSpendUsd + amounts.conservativeChargeUsd;
-  printLines(mode, [`Released. The run is errored and counts ${counted} USD as spent.`]);
+  printLines(mode, [
+    `Released. The run is errored and counts ${formatCurrency(counted)} as spent.`,
+  ]);
 }
 
 export function registerRunRelease(runs: Command, program: Command): void {
