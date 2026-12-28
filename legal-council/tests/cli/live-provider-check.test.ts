@@ -316,6 +316,34 @@ describe('manual live provider check', () => {
   );
 
   it.skipIf(!hasExpect)(
+    'refuses control characters, C1 included, in the model or destination it would show',
+    async () => {
+      const fake = await proxy();
+      const cases = [
+        { LC_LIVE_LITELLM_URL: fake.url, LC_LIVE_LITELLM_MODEL: `${proxyModel}\u001b[2J` },
+        { LC_LIVE_LITELLM_URL: fake.url, LC_LIVE_LITELLM_MODEL: `${proxyModel}\u009b2J` },
+        { LC_LIVE_LITELLM_URL: `${fake.url}\u001b[2J`, LC_LIVE_LITELLM_MODEL: proxyModel },
+        { LC_LIVE_LITELLM_URL: `${fake.url}\u009d0;x\u0007`, LC_LIVE_LITELLM_MODEL: proxyModel },
+      ];
+      for (const env of cases) {
+        const directory = tempDirectory();
+        const result = await run(['litellm'], {
+          terminal: true,
+          answer: 'NO',
+          env: { ...env, TMPDIR: directory, LITELLM_API_KEY: 'sk-test-secret' },
+        });
+        expect(result.code, result.output).not.toBe(0);
+        expect(result.output).toContain('cannot contain control characters');
+        expect(result.output).not.toContain('Type PAY to authorize');
+        // eslint-disable-next-line no-control-regex -- control characters are what this checks
+        expect(result.output).not.toMatch(/[\u001b\u0080-\u009f]/);
+      }
+      expect(fake.requests).toHaveLength(0);
+    },
+    240_000,
+  );
+
+  it.skipIf(!hasExpect)(
     'rejects a proxy URL containing credentials without revealing them',
     async () => {
       const fake = await proxy();
