@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useStore, type ConnectionState } from '@/lib/store';
 import { API_BASE_URL } from '@/lib/api';
 import { refreshConnection } from '@/lib/connection';
-import { extractApiToken } from '@/lib/token';
+import { extractApiToken, forgetGuiKey } from '@/lib/token';
 import { FieldError } from '@/components/ui';
 import { Key, RefreshCw, Save, Server, Trash2 } from 'lucide-react';
 import toast from 'react-hot-toast';
@@ -42,6 +42,9 @@ export default function ConnectionSection() {
   };
 
   const forgetToken = async () => {
+    // Also drop the tab's GUI key, so a reload does not fetch the token again. This covers a token
+    // pasted after a failed key exchange, which adoptDevToken does not watch.
+    forgetGuiKey();
     setApiToken('');
     setTokenDraft('');
     toast(t('settings.connection.forgotten'));
