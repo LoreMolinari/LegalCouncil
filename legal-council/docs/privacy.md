@@ -23,6 +23,18 @@ flowchart TB
 
 You control the case documents you add. Simulated rulings are not legally binding. Legal Council labels AI-generated outputs and provides a client-information template. These measures do not replace your own assessment of disclosure duties or professional responsibility.
 
+## Computers shared with other users
+
+`lc serve` uses the fixed port 7411 unless you choose another. While it is stopped, another user of the same computer can run a server on that port. If you open the address at that time, for example from an old tab, their page can leave a service worker in your browser. That worker could later read the key in your GUI link.
+
+On a shared computer, use a random free port, which makes a new browser origin each time:
+
+```bash
+lc serve --gui --open --port 0
+```
+
+The GUI then starts without its saved browser preferences, and `lc room` needs `--api` with the printed address. Open only the link that `lc serve` prints.
+
 ## Back up the database
 
 Use SQLite's backup command to take a consistent copy of `~/.legal-council/legal-council.db`, including changes in the write-ahead log:
