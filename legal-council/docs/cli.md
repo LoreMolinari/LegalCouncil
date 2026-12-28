@@ -76,7 +76,7 @@ The examples use `node dist/cli/index.js`. The package also names this program `
 | `runs compare <run> <run>` | Compares two runs |
 | `insights show <case> [--regenerate]` | Shows the analysis, or rebuilds it from completed runs |
 | `insights export <case> <format> [--output <file>]` | Exports the analysis as `json`, `md`, or `txt`. `md` escapes the analysis text the same way |
-| `corpus build <file>`, `corpus demo`, `corpus status` | Loads or describes the local store of law articles. Runs do not use it yet |
+| `corpus build <file>`, `corpus demo`, `corpus status` | Loads or describes the local store of law articles. Runs do not use it yet. A source holds at most 20,000,000 characters of article text, YAML aliases expanded, and its dates are `YYYY-MM-DD`. With `--clear`, both `build` and `demo` clear in the same transaction as the load, so a failed load keeps the previous corpus |
 | `keys set\|list\|remove` | Manages provider keys in the OS keychain. `keys set <provider>` prompts for the key or reads it from stdin; it also takes `env:VAR_NAME` or a key file |
 | `config show\|set\|reset` | Manages [settings](configuration.md) |
 | `serve` | Starts the local API and the web interface |

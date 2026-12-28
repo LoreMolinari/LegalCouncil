@@ -76,6 +76,30 @@ articles:
     ).toThrow(/twice/);
   });
 
+  it('refuses a date that is not a real YYYY-MM-DD date', () => {
+    for (const date of ["'banana'", "'2024-02-30'", "'2024-1-5'", "' 2024-01-01'"]) {
+      expect(() =>
+        parseCorpusSource(
+          `lawName: X\narticles:\n  - number: '1'\n    text: A\n    validFrom: ${date}\n`,
+        ),
+      ).toThrow(/validFrom .*YYYY-MM-DD/);
+    }
+    const source = parseCorpusSource(
+      `lawName: X\narticles:\n  - number: '1'\n    text: A\n    validTo: '2024-02-29'\n`,
+    );
+    expect(source.articles[0]?.validTo).toBe('2024-02-29');
+  });
+
+  it('refuses a source whose aliases expand to too much article text', () => {
+    const text = 'x'.repeat(100_000);
+    const items = Array.from({ length: 201 }, (_, index) => `  - { number: '${index}', text: *t }`);
+    const source = (count: number) =>
+      `lawName: X\nbody: &t ${text}\narticles:\n${items.slice(0, count).join('\n')}\n`;
+    expect(source(201).length).toBeLessThan(200_000);
+    expect(() => parseCorpusSource(source(201))).toThrow(/exceeds 20,000,000 characters/);
+    expect(parseCorpusSource(source(200)).articles).toHaveLength(200);
+  });
+
   it('a clear and import that fails while writing leaves the previous corpus', () => {
     build(GOOD, true);
     const before = articles();
@@ -95,6 +119,24 @@ describe('demo corpus', () => {
     const civil = loaded.find((law) => law.law_name.startsWith('Codice Civile'))!;
     build(`lawName: ${civil.law_name}\narticles:\n  - number: '1173'\n    text: Testo.\n`, false);
     expect(getCorpusStatus(db).total_articles).toBe(total);
+  });
+
+  it('clears with --clear in the same transaction as the load', () => {
+    build(GOOD, true);
+    const before = articles();
+    db.exec(`CREATE TEMP TRIGGER refuse_demo BEFORE INSERT ON law_articles
+      WHEN NEW.corpus_version = 'demo' BEGIN SELECT RAISE(ABORT, 'refused'); END`);
+    try {
+      expect(() => loadDemoCorpus(db, true)).toThrow(/refused/);
+    } finally {
+      db.exec('DROP TRIGGER temp.refuse_demo');
+    }
+    expect(articles()).toEqual(before);
+
+    const loaded = loadDemoCorpus(db, true);
+    const total = loaded.reduce((sum, law) => sum + law.count, 0);
+    expect(getCorpusStatus(db).total_articles).toBe(total);
+    expect(getCorpusStatus(db).laws).not.toContain('Legge Prova');
   });
 
   it('marks every demo law and article as illustrative, not statutory', () => {

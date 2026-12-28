@@ -9,7 +9,6 @@ import * as fs from 'node:fs';
 import { fail } from './fail.js';
 import { escapeControl } from './format.js';
 import {
-  clearCorpus,
   corpusRows,
   getCorpusStatus,
   loadDemoCorpus,
@@ -131,12 +130,9 @@ export function registerCorpusCommands(program: Command): void {
       const mode = outputMode(program);
 
       try {
-        if (options.clear) {
-          emitEvent(mode, 'corpus_demo_clear', {});
-          clearCorpus(db);
-        }
-
-        const loaded = loadDemoCorpus(db);
+        // The clear commits with the load, so a failed load keeps the previous corpus.
+        if (options.clear) emitEvent(mode, 'corpus_demo_clear', {});
+        const loaded = loadDemoCorpus(db, options.clear === true);
         const totalImported = loaded.reduce((total, corpus) => total + corpus.count, 0);
         for (const corpus of loaded) {
           printLines(mode, [`  ✅ ${escapeControl(corpus.law_name)}: ${corpus.count} articles`]);
