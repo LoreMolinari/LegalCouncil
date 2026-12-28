@@ -6,6 +6,7 @@ import { openDb, closeDb } from '../../db/connection.js';
 import { formatFileSize } from '../utils.js';
 import { emitEvent, outputMode, printLines } from '../output.js';
 import { fail } from '../fail.js';
+import { readFileBounded } from '../bounded-read.js';
 
 export function registerCaseUpload(cases: Command, program: Command): void {
   cases
@@ -33,14 +34,14 @@ export function registerCaseUpload(cases: Command, program: Command): void {
           const resolvedPath = resolve(filePath);
           if (!fs.existsSync(resolvedPath))
             fail(mode, new Error(`File not found: ${resolvedPath}`));
-          const size = fs.statSync(resolvedPath).size;
-          if (size > workspace.MAX_DOCUMENT_BYTES)
-            fail(mode, new Error(`File too large: ${formatFileSize(size)} (max 50 MB)`));
+          const data = readFileBounded(resolvedPath, workspace.MAX_DOCUMENT_BYTES, 'File', {
+            regularFile: true,
+          });
 
           // The text check (no extractable text is refused) lives in the async path the API uses.
           const doc = await workspace.uploadDocumentWithText(db, caseId, {
             filename: basename(resolvedPath),
-            data: fs.readFileSync(resolvedPath),
+            data,
             side: options.side,
             classification: options.classification,
           });

@@ -85,6 +85,8 @@ The examples use `node dist/cli/index.js`. The package also names this program `
 
 Roles for `cases create` are `attore`, `attore_civile`, and `resistente` for civil cases, and `difesa`, `pubblico_accusato`, and `parte_civile` for criminal cases. The sides for `cases upload` are `attore`, `convenuto`, and `sistema`, or `difesa`, `pm`, `parte_civile`, and `sistema`. Classifications are `claim`, `defense`, `evidence`, `submission`, `testimony`, and `other`.
 
+`cases upload` takes a regular file of at most 50 MB and refuses a pipe, device or directory. A key file, or a key piped to `keys set`, may hold at most 16 KB; a key file can also be a pipe, as in `keys set openai <(pass show openai)`. `corpus build` reads a source of at most 20 MB.
+
 The procedures are `civil_ordinary` and `penal_dibattimento`. `runs create` also takes `--n-runs` (1 to 10, default 3), `--cost-cap`, and the [run options](procedure-definitions.md#run-options). Write `--n-runs` as a whole number, and `--cost-cap`, `--cap` and `room start --cost-cap` as a plain decimal in USD such as `1.50`. A comma, a sign, an exponent or trailing text is refused, not read as another amount.
 
 To delete a case, rename it, or reopen a dossier, use the web interface or the [local API](api-v1.md). The CLI has no command for these.

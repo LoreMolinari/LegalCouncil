@@ -5,9 +5,9 @@
 import type { Command } from 'commander';
 import { openDb, closeDb } from '../db/connection.js';
 import { emitEvent, outputMode, printDocument, printLines } from './output.js';
-import * as fs from 'node:fs';
 import { fail } from './fail.js';
 import { escapeControl } from './format.js';
+import { MAX_CORPUS_SOURCE_BYTES, readFileBounded } from './bounded-read.js';
 import {
   corpusRows,
   getCorpusStatus,
@@ -37,7 +37,9 @@ export function registerCorpusCommands(program: Command): void {
         try {
           let rawData: string;
           try {
-            rawData = fs.readFileSync(source, 'utf-8');
+            rawData = readFileBounded(source, MAX_CORPUS_SOURCE_BYTES, 'Corpus source').toString(
+              'utf-8',
+            );
           } catch (err: unknown) {
             fail(
               mode,
