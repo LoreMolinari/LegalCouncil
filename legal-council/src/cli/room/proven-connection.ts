@@ -151,10 +151,10 @@ function dial(hostname: string, port: number): Promise<Socket> {
     socket.setTimeout(HEALTH_TIMEOUT_MS, () => socket.destroy(new Error('connect timed out')));
     socket.once('connect', () => {
       socket.setTimeout(0);
-      socket.off('error', reject);
       resolve(socket);
     });
-    socket.once('error', reject);
+    // Kept after connecting: a reset while no request is in flight must not end the process.
+    socket.on('error', reject);
   });
 }
 
@@ -219,11 +219,6 @@ function adopt(slot: Slot, conn: ProvenSocket): ProvenSocket {
   slot.conn = conn;
   previous?.socket.destroy();
   conn.socket.once('close', () => {
-    if (slot.conn === conn) slot.conn = undefined;
-  });
-  // An idle socket can be reset by the server. Without a listener that error ends the process;
-  // the socket then closes and the next request proves a new one.
-  conn.socket.on('error', () => {
     if (slot.conn === conn) slot.conn = undefined;
   });
   return conn;

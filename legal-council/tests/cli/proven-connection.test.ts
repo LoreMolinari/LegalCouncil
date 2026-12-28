@@ -167,6 +167,15 @@ describe('proveServer', () => {
     expect(Date.now() - started).toBeLessThan(7_000);
   }, 15_000);
 
+  it('reports a reset right after connecting as unreachable, without an uncaught error', async () => {
+    const server = createTcpServer((socket) => socket.resetAndDestroy());
+    servers.push(server);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const port = (server.address() as AddressInfo).port;
+    for (let i = 0; i < 50; i++)
+      await expect(proveServer(`http://127.0.0.1:${port}`, TOKEN)).rejects.toThrow(/Cannot reach/);
+  });
+
   it('reports a reset during the health check as unreachable, not unverified', async () => {
     const server = createTcpServer((socket) => {
       socket.on('data', () => socket.resetAndDestroy());
