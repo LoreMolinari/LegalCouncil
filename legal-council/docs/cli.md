@@ -35,7 +35,7 @@ node dist/cli/index.js runs export "$run_id" md --output report.md
 node dist/cli/index.js insights show "$case_id" --regenerate
 ```
 
-Without `--yes`, `runs launch` shows the estimate, the cap, and the destination (provider, model, and endpoint), then asks you to type the cap. A different answer cancels the launch. If the provider, model, or endpoint in the settings changes while the prompt waits, the launch is refused. Without a terminal, for example in a script, the command shows the same details and refuses to launch. `--yes` skips the prompt. Omit it for paid runs unless you have reviewed the destination, estimate, and cap. Unset `LC_CONFIG_DEFAULT_PROVIDER` when you finish the offline example.
+Without `--yes`, `runs launch` shows the estimate for the current provider and model, the cap, and the destination (provider, model, and endpoint), then asks you to type the cap. A different answer cancels the launch. If the provider, model, or endpoint in the settings changes while the prompt waits, the launch is refused. Without a terminal, for example in a script, the command shows the same details and refuses to launch. `--yes` skips the prompt. Omit it for paid runs unless you have reviewed the destination, estimate, and cap. Unset `LC_CONFIG_DEFAULT_PROVIDER` when you finish the offline example.
 
 Run exports support `json`, `ndjson`, `md`, `txt`, and `pdf`. Pass `--language en` for an English PDF. Use `runs compare` with two run IDs to compare results. Legal Council does not resume interrupted runs. Start a new run instead.
 

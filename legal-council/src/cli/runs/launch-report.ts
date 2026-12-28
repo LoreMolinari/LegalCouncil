@@ -9,6 +9,7 @@ import {
 } from '../../services/run-launch.js';
 import { ServiceError } from '../../services/errors.js';
 import { capConfirmed, destinationLines } from '../launch-confirm.js';
+import { estimatePendingRun } from '../../services/run-estimate.js';
 import * as runReads from '../../services/run-reads.js';
 import { LaunchRegistry } from '../../services/launch-registry.js';
 import { readConfig } from '../../services/settings.js';
@@ -24,6 +25,8 @@ export interface RunLaunchOptions {
   yes?: boolean;
   ndjson?: boolean;
 }
+
+type RunView = ReturnType<typeof runReads.getRunView>;
 
 /** Forward engine progress events as `phase_start`, `turn_start`, … events. */
 type StartOptions = NonNullable<Parameters<typeof startLaunch>[2]>;
@@ -85,7 +88,7 @@ function confirmationLines(
 async function confirmLaunch(
   db: Database.Database,
   mode: OutputMode,
-  run: { cost_estimate_usd: number },
+  run: RunView,
   cap: number,
 ): Promise<LaunchDestination | null> {
   const provider = readConfig(db).default_provider.value;
@@ -94,7 +97,9 @@ async function confirmLaunch(
     markDisclaimerShown(provider);
   }
   const destination = currentLaunchDestination(db);
-  printLines(mode, confirmationLines(run, cap, destination));
+  // Price the provider and model configured now; they may differ from those at creation.
+  const estimate = run.status === 'pending' ? estimatePendingRun(db, run.id) : run;
+  printLines(mode, confirmationLines(estimate, cap, destination));
   const interactive = mode === 'human' && process.stdin.isTTY && process.stdout.isTTY;
   if (!interactive) {
     throw new ServiceError(

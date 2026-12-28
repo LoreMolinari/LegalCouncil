@@ -82,6 +82,17 @@ describe('runs launch without --yes and without a terminal', () => {
     expect(await runStatus(runId)).toBe('pending');
   });
 
+  it('shows the estimate for the provider configured now, not the one at creation', async () => {
+    const runId = await newRun();
+    const result = await runCli(['runs', 'launch', runId], {
+      home,
+      env: { LC_CONFIG_DEFAULT_PROVIDER: 'openai', LC_CONFIG_DEFAULT_MODEL: 'gpt-6-astra' },
+    });
+    expect(result.status).toBe(1);
+    const warning = /WARNING: Estimated cost \$(\d+\.\d+)/.exec(stripAnsi(result.stdout));
+    expect(Number(warning?.[1]), result.stdout + result.stderr).toBeGreaterThan(0);
+  });
+
   it('emits no run_started event in NDJSON mode', async () => {
     const runId = await newRun();
     const result = await runCli(['--ndjson', 'runs', 'launch', runId], { home });
