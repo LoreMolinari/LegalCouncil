@@ -109,3 +109,24 @@ describe('LC_CONFIG_LITELLM_BASE_URL environment override', () => {
     expect(readConfig(db).default_provider).toEqual({ value: 'mock', source: 'environment' });
   });
 });
+
+describe('litellm_base_url characters that change the request target', () => {
+  it.each([
+    'http://127.0.0.1:4000/admin/x#',
+    'http://127.0.0.1:4000/admin/x?',
+    'http://127.0.0.1:4000/admin/x?a=1',
+    'http://127.0.0.1:4000\\admin\\x',
+    'http://127.0.0.1:4000/v\t1',
+    'http://127.0.0.1:4000/v\u00001',
+    'http://127.0.0.1:4000/v\n1',
+    `https://proxy.example/${'a'.repeat(2048)}`,
+  ])('refuses case %#', (url) => {
+    expect(() => validateConfigValue('litellm_base_url', url)).toThrow(/Invalid litellm_base_url/);
+  });
+
+  it('keeps a proxy path prefix valid', () => {
+    expect(validateConfigValue('litellm_base_url', 'http://127.0.0.1:4000/litellm/v1')).toBe(
+      'http://127.0.0.1:4000/litellm/v1',
+    );
+  });
+});

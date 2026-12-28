@@ -17,6 +17,7 @@ import {
 } from '../../src/services/dossier.js';
 import { deleteDocumentRecord, updateDocumentRecord } from '../../src/services/documents.js';
 import { setConfigValue } from '../../src/services/settings.js';
+import { setAppState } from '../../src/db/app-state.js';
 import * as uploads from '../../src/services/document-uploads.js';
 
 let db: Database.Database;
@@ -183,6 +184,26 @@ describe('dossier drafting races', () => {
         expectedBaseUrl: 'https://old-proxy.example/v1',
       }),
     ).rejects.toMatchObject({ code: 'consent_required' });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(getDossierView(db, caseId).facts).toBe('Reviewed facts.');
+  });
+
+  it('refuses a stored proxy URL with a fragment before sending document text', async () => {
+    const caseId = 'dossier-stored-url-fragment';
+    await createDraftableCase(caseId);
+    setConfigValue(db, 'default_provider', 'litellm');
+    setConfigValue(db, 'default_model', 'test-model');
+    // Stored directly, as an earlier build could have stored it.
+    setAppState(db, 'config.litellm_base_url', 'http://127.0.0.1:4000/admin/x#');
+    const fetch = vi.spyOn(globalThis, 'fetch');
+
+    await expect(
+      draftDossierWithAi(db, caseId, {
+        providerDisclosureConfirmed: true,
+        expectedProvider: 'litellm',
+        expectedBaseUrl: 'http://127.0.0.1:4000/admin/x#',
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
     expect(fetch).not.toHaveBeenCalled();
     expect(getDossierView(db, caseId).facts).toBe('Reviewed facts.');
   });

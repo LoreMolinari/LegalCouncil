@@ -8,7 +8,7 @@ Change these in the Settings page, with `config set <key> <value>`, or with `PUT
 | --- | --- | --- |
 | `default_provider` | `openai` | Provider for runs and AI drafting: `openai`, `anthropic`, `litellm`, or `mock` |
 | `default_model` | empty | Model for every role. Required, except with `mock` |
-| `litellm_base_url` | empty | Address of the LiteLLM proxy. It must use HTTPS, or HTTP on this computer |
+| `litellm_base_url` | empty | Address of the LiteLLM proxy. It must use HTTPS, or HTTP on this computer. A path prefix such as `/litellm/v1` is allowed; a query (`?`), fragment (`#`), backslash, control character or more than 2048 characters is refused, also when drafting reads a value stored by an earlier version |
 | `cost_cap_multiplier` | `1.5` | Factor between the cost estimate and the suggested cap. Above 0, up to 10 |
 | `global_budget_usd` | `50` | Highest total of the caps of all running simulations, in USD. Above 0, up to 10,000 |
 

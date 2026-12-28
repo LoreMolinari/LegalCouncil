@@ -10,7 +10,7 @@ import {
   environmentKey,
   loadProviderKeysIntoEnvironment,
 } from './credentials.js';
-import { readConfig, type ConfigReading } from './settings.js';
+import { readConfig, validateConfigValue, type ConfigReading } from './settings.js';
 import { ServiceError } from './errors.js';
 import { DEFAULT_MAX_OUTPUT_TOKENS } from './run-setup.js';
 import { OpenAICompatibleAgentProvider } from '../engine/turn-resolution.js';
@@ -74,6 +74,8 @@ export async function draftingTargetFromSettings(
       : provider === 'litellm'
         ? settings.litellm_base_url.value.trim()
         : DIRECT_ENDPOINTS[provider];
+  // Stored values are not checked again on read; refuse one an earlier build accepted.
+  if (provider === 'litellm') validateConfigValue('litellm_base_url', baseUrl);
   if (
     expectedDestination &&
     (expectedDestination.provider !== provider || expectedDestination.baseUrl !== baseUrl)
@@ -154,7 +156,7 @@ function litellmModel(
   maxTokens: number,
   extraBody: Record<string, unknown> | undefined,
 ): RunModel {
-  const baseUrl = baseUrlSetting.trim();
+  const baseUrl = validateConfigValue('litellm_base_url', baseUrlSetting);
   if (!baseUrl) {
     throw new ServiceError(
       'precondition',

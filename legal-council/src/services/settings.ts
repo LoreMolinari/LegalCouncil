@@ -160,12 +160,25 @@ function validateGlobalBudget(value: string, shown: string): void {
   }
 }
 
+const MAX_BASE_URL_LENGTH = 2048;
+
+// eslint-disable-next-line no-control-regex -- control characters are what this refuses
+const UNSAFE_URL_CHARS = /[?#\\\u0000-\u001f\u007f-\u009f]/;
+
 /**
  * An empty value, an https URL, or an http URL to a loopback proxy; never embedded credentials.
  * Messages never quote the value: an unparseable URL can still carry credentials or a key.
  */
 function validateLitellmBaseUrl(value: string, origin: string): void {
   if (value === '') return;
+  // Checked on the raw text: URL parsing drops an empty "#" or "?" and turns "\\" into "/", and
+  // the client appends /chat/completions to the text, so a query or fragment would move the call.
+  if (value.length > MAX_BASE_URL_LENGTH || UNSAFE_URL_CHARS.test(value)) {
+    throw new ServiceError(
+      'validation',
+      `Invalid litellm_base_url${origin}: it must be at most ${MAX_BASE_URL_LENGTH} characters, with no query, fragment, backslash or control characters. A path prefix such as /litellm/v1 is fine.`,
+    );
+  }
   let url: URL | undefined;
   try {
     url = new URL(value);
