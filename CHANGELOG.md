@@ -24,6 +24,7 @@ First public version (planned as 0.1.0).
 - Provider keys may have to be entered again: the OS keychain is now read through another library, and stored keys are not copied. You can delete the old `legal-council` entries in the system's keychain tool.
 - Installing on Linux no longer needs the `libsecret` development package. Storing a key still needs a running Secret Service, such as GNOME Keyring or KWallet.
 - `lc serve` names runs that still hold their budget after their process ended.
+- `lc runs release` frees the budget of such a run after you type its ID, and counts its full cap as spent.
 
 ### Security
 
@@ -40,5 +41,5 @@ First public version (planned as 0.1.0).
 ### Known limitations
 
 - This is an MVP and proof of concept. No lawyer or judge has validated it.
-- An interrupted run cannot be resumed. Start a new run instead. If the app stops during a run, that run keeps its budget reserved and its case cannot be deleted.
+- An interrupted run cannot be resumed. Start a new run instead. If the app stops during a run, that run keeps its budget reserved and its case cannot be deleted until you release the run.
 - Strict-v2 recovery and continuation modules that the application does not expose are experimental.

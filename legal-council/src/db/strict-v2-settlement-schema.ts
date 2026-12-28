@@ -2,6 +2,7 @@ import type Database from 'better-sqlite3';
 import { createHash } from 'node:crypto';
 import { strictSchemaState, strictSchemaTables } from './strict-isolation-schema.js';
 import { STRICT_V2_VERSION16_EXPECTATIONS } from './strict-v2-attempt-migration.js';
+import { strictV2ReservationReleased } from './strict-v2-root-event.js';
 import { assertStrictV2VersionedSchema } from './strict-v2-versioned-schema.js';
 
 export const STRICT_V2_SETTLEMENT_VERSION = 12;
@@ -50,9 +51,11 @@ export function strictV2SettlementSchemaValid(db: Database.Database): boolean {
   );
 }
 
+/** False once a root has its final receipt or the user released its reservation. */
 export function strictV2SettlementAvailable(db: Database.Database, rootId: string): boolean {
   return (
     strictV2SettlementSchemaValid(db) &&
+    !strictV2ReservationReleased(db, rootId) &&
     !db.prepare('SELECT 1 FROM main.strict_v2_final_settlements WHERE root_id = ?').get(rootId)
   );
 }

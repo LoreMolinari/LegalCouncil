@@ -192,6 +192,7 @@ describe('lc serve across restarts', () => {
       /1 simulation\(s\) still hold their budget reservation[^\n]*\n {2}held-run: cap 7\.5 USD\n/,
     );
     expect(output).toMatch(/Simulations that keep their reservation" in docs\/troubleshooting\.md/);
+    expect(output).toMatch(/run: lc runs release <run-id>/);
     expect(output).not.toMatch(/e2e-case/);
     const run = await api('GET', '/runs/held-run');
     expect(run.json.run.status).toBe('running');

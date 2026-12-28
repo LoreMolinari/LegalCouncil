@@ -53,6 +53,6 @@ Back up the `~/.legal-council/documents/` directory separately. The SQLite copy 
 
 Delete a case at the bottom of its page in the web interface, or with `DELETE /api/v1/cases/<case>`. The CLI has no command for this.
 
-Case deletion removes its database rows and attempts to remove its managed file copies. It leaves original uploads, exports, and backups alone. The app refuses deletion if a run still holds a reservation, an attempt has not ended, or the case's run records are linked to another case in a way that prevents safe erasure. An uncertain provider call can leave its reservation in place.
+Case deletion removes its database rows and attempts to remove its managed file copies. It leaves original uploads, exports, and backups alone. The app refuses deletion if a run still holds a reservation, an attempt has not ended, or the case's run records are linked to another case in a way that prevents safe erasure. An uncertain provider call can leave its reservation in place until you [release the run](cli.md#release-a-stuck-run).
 
 After SQLite commits the deletion, the app tries to truncate the write-ahead log. Another connection can block that step. The app warns if older page versions may remain. It also attempts a one-time `VACUUM` to remove free-space residue from earlier versions. The app skips that operation while a simulation is running and tries again on a later deletion if needed. See [case erasure in the architecture map](../ARCHITECTURE.md#data) for implementation details.

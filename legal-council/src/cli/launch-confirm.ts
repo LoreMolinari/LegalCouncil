@@ -19,8 +19,8 @@ export function destinationLines(destination: LaunchDestination): string[] {
   ];
 }
 
-/** Prompt for the cap. Resolves null when stdin closes or Ctrl+C arrives before an answer. */
-function promptCap(): Promise<string | null> {
+/** Ask for one line. Resolves null when stdin closes or Ctrl+C arrives before an answer. */
+export function promptLine(question: string): Promise<string | null> {
   return new Promise((resolve) => {
     const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
     let answered = false;
@@ -28,7 +28,7 @@ function promptCap(): Promise<string | null> {
       if (!answered) resolve(null);
     });
     rl.on('SIGINT', () => rl.close());
-    rl.question('Cap: ', (answer) => {
+    rl.question(question, (answer) => {
       answered = true;
       rl.close();
       resolve(answer.trim());
@@ -41,7 +41,7 @@ function promptCap(): Promise<string | null> {
  * saying why, when the launch is cancelled.
  */
 export async function capConfirmed(mode: OutputMode, expectedCap: number): Promise<boolean> {
-  const typedCap = await promptCap();
+  const typedCap = await promptLine('Cap: ');
   // Compare amounts, not strings: the summary shows the cap with two decimals.
   if (typedCap === null || !isPlainDecimal(typedCap) || Number(typedCap) !== expectedCap) {
     printLines(mode, [

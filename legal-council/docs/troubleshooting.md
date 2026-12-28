@@ -56,16 +56,27 @@ In messages, `lc` means `node dist/cli/index.js`, run from `legal-council/`.
 
 At startup, `lc serve` may print `... simulation(s) still hold their budget reservation, although the process that ran them has ended`, followed by the run IDs and their caps.
 
-**What it means.** The process that ran these simulations stopped before it finished, for example after a crash, a forced quit or a power cut, or a provider call ended without a clear answer. The provider may have charged for that call. So the app keeps each run `running` and keeps its whole cap counted against `global_budget_usd`, on purpose: releasing it could let new runs spend more than the budget allows. No command releases the reservation or changes the run's status.
+**What it means.** The process that ran these simulations stopped before it finished, for example after a crash, a forced quit or a power cut, or a provider call ended without a clear answer. The provider may have charged for that call. So the app keeps each run `running` and keeps its whole cap counted against `global_budget_usd`, on purpose: releasing it could let new runs spend more than the budget allows. The app never releases it on its own.
 
-**What you can do today:**
+**What you can do:**
 
 - Read what the run recorded in **Results** before anything else.
-- To launch new runs, raise `global_budget_usd` in Settings, or run `config set global_budget_usd <amount>`, by at least the caps listed.
-- The case of such a run [cannot be deleted](privacy.md#delete-a-case). Keep the database as it is. Do not edit the run in the database to free it, because that removes the record of a possible charge.
-- If you must remove that case's data now, the only way is to stop Legal Council, [back up](privacy.md#back-up-the-database) and then move the whole `~/.legal-council` folder somewhere private. Legal Council then starts with no cases at all.
+- To free the budget and the case, stop `lc serve`, then run `lc runs release <run-id>` in a terminal and type the run ID. The run ends as `errored` and counts its full cap as spent. This cannot be undone. See [Release a stuck run](cli.md#release-a-stuck-run).
+- To launch new runs without releasing, raise `global_budget_usd` in Settings, or run `config set global_budget_usd <amount>`, by at least the caps listed.
+- The case of such a run [cannot be deleted](privacy.md#delete-a-case) until you release the run. Keep the database as it is. Do not edit the run in the database to free it, because that removes the record of a possible charge.
+- If the command refuses and you must remove that case's data now, the only way is to stop Legal Council, [back up](privacy.md#back-up-the-database) and then move the whole `~/.legal-council` folder somewhere private. Legal Council then starts with no cases at all.
 
-The message shows only run IDs and caps, no case data.
+**If `lc runs release` refuses:**
+
+| Message | What to do |
+| --- | --- |
+| Activity less than 5 minutes ago | The run may still be finishing. Wait 5 minutes and try again |
+| Times missing or in the future | The computer's clock probably changed. The first attempt is noted. Try again 5 minutes later |
+| A process is still running, or cannot be shown to have ended | Stop `lc serve` and any `lc runs launch`. If nothing is running, the system may have given the process ID to another program: restart the computer |
+| Another process is working on the run | Try again in a moment |
+| Started by an older version | The run has no records that show what it sent, so it cannot be released |
+
+The startup message shows only run IDs and caps, no case data.
 
 ## Report a problem
 

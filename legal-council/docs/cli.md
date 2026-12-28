@@ -55,6 +55,18 @@ Each request to the server must answer within 30 seconds and 32 MB, and the heal
 node dist/cli/index.js room start "$case_id" --procedure civil_ordinary --n-runs 1
 ```
 
+## Release a stuck run
+
+If the process of a run dies, the run stays `running` and its cap stays reserved. `serve` lists such runs when it starts. Stop `serve`, wait 5 minutes after the run's last activity, then run:
+
+```bash
+node dist/cli/index.js runs release "$run_id"
+```
+
+The command shows the run, its cap and the recorded spend, and asks you to type the run ID. It needs a terminal, and `--yes` does not skip the question. The provider may still bill calls that were already sent, so the run ends as `errored` and counts its full cap as spent. You cannot undo this, and the run cannot be resumed. Afterwards you can edit or delete the case.
+
+The command refuses when a process that can send calls is still running or cannot be checked, when the run recorded activity in the last 5 minutes, and for finished runs, sub-runs and runs from older versions. See [troubleshooting](troubleshooting.md#simulations-that-keep-their-reservation).
+
 ## Command reference
 
 The examples use `node dist/cli/index.js`. The package also names this program `lc`, and messages use that name. For a short form in the current shell, run `alias lc="node $PWD/dist/cli/index.js"` from `legal-council/`.
@@ -76,6 +88,7 @@ The examples use `node dist/cli/index.js`. The package also names this program `
 | `runs results <run> [--transcript-only]` | Shows the outcomes and transcript |
 | `runs export <run> <format> [--output <file>]` | Exports `json`, `ndjson`, `md`, `txt`, or `pdf`. Prints to the terminal without `--output`, which `pdf` requires. In `md`, text from the run is escaped, so raw HTML, links and images in it show as text |
 | `runs compare <run> <run>` | Compares two runs |
+| `runs release <run>` | Frees the budget of a run whose process has ended, and counts its full cap as spent. See [Release a stuck run](#release-a-stuck-run) |
 | `insights show <case> [--regenerate]` | Shows the analysis, or rebuilds it from completed runs |
 | `insights export <case> <format> [--output <file>]` | Exports the analysis as `json`, `md`, or `txt`. `md` escapes the analysis text the same way |
 | `corpus build <file>`, `corpus demo`, `corpus status` | Loads or describes the local store of law articles. Runs do not use it yet. A source holds at most 20,000,000 characters of article text, YAML aliases expanded, and its dates are `YYYY-MM-DD`. With `--clear`, both `build` and `demo` clear in the same transaction as the load, so a failed load keeps the previous corpus |
@@ -97,7 +110,7 @@ To delete a case, rename it, or reopen a dossier, use the web interface or the [
 
 - `--json` prints one JSON document, on commands that support it.
 - `--ndjson` prints one JSON event per line. Use it to read progress from another program.
-- `--yes` skips confirmation prompts. `runs launch` needs it when no terminal can answer the prompt.
+- `--yes` skips confirmation prompts. `runs launch` needs it when no terminal can answer the prompt. `runs release` always asks.
 
 A command exits with `0` on success and `1` on an error, including a run that ends with an error. `room` exits with `130` when you detach with Ctrl+C.
 

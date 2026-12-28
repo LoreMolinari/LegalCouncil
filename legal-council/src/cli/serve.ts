@@ -95,7 +95,9 @@ function retainedReservationLines(
   return [
     `${runs.length} simulation(s) still hold their budget reservation, although the process that ran them has ended:`,
     ...runs.map((run) => `  ${escapeControl(run.run_id)}: cap ${run.cost_cap_usd} USD`),
-    'This is kept on purpose. See "Simulations that keep their reservation" in docs/troubleshooting.md.',
+    'This is kept on purpose, because the provider may have charged for a call that never reported back.',
+    'To count the full cap as spent and free the reservation, run: lc runs release <run-id>',
+    'See "Simulations that keep their reservation" in docs/troubleshooting.md.',
   ];
 }
 

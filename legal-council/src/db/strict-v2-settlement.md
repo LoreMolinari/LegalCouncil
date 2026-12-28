@@ -1,6 +1,6 @@
 # Strict v2 settlement
 
-Settlement ends a run and releases its budget reservation. This note describes the functions in `strict-v2-root-settlement.ts` and their limits.
+Settlement ends a run and releases its budget reservation. A run that cannot settle can be [released by the user](../services/strict-v2-launch-blockers.md#releasing-a-stuck-run); it can never settle after that. This note describes the functions in `strict-v2-root-settlement.ts` and their limits.
 
 **Status:** the launch supervisors settle every configured launch through these functions. A separate settlement format with per-generation prices exists, but only tests use it.
 
