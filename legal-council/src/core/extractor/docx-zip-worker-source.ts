@@ -5,8 +5,8 @@
  * The main part is the one `_rels/.rels` names, as Word reads it. An archive without `_rels/.rels`
  * is read from word/document.xml. A target that leaves the archive, matches no entry or matches
  * more than one is refused, so the text cannot differ from what a reader shows. Part names are
- * compared in any case and with either slash, as package readers may do, both for `_rels/.rels` and
- * for the target.
+ * compared percent-decoded, in any case and with either slash, as package readers may do, both for
+ * `_rels/.rels` and for the target.
  *
  * The central directory is read by hand so a hostile archive can be refused before anything is
  * inflated: more than `maxEntries` entries, or more than one entry for a part (a reader would
@@ -67,9 +67,16 @@ function archiveEntries(zip) {
   return entries;
 }
 
-// An entry name as readers compare it: any case, a backslash as "/", no leading "/" or "." segments.
+// An entry name as readers compare it: percent-decoded, any case, a backslash as "/", no leading
+// "/" or "." segments.
 function partKey(name) {
-  const path = name.replace(/\\/g, '/');
+  let decoded = name;
+  try {
+    decoded = decodeURIComponent(name);
+  } catch {
+    // Not valid percent-encoding, so the name is taken as written.
+  }
+  const path = decoded.replace(/\\/g, '/');
   return (targetEntryName(path) ?? path).toLowerCase();
 }
 

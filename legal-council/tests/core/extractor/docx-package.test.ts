@@ -89,6 +89,7 @@ describe('DOCX main document part', () => {
       './word/document.xml',
       '/word/document.xml',
       'word\\document.xml',
+      'word/%64ocument.xml',
     ]) {
       const parts = {
         'word/document.xml': documentXml('Uno'),
@@ -100,6 +101,22 @@ describe('DOCX main document part', () => {
         `${twin} with rels`,
       ).rejects.toThrow(/more than one/);
     }
+  });
+
+  it('refuses a percent-encoded target when both spellings are in the archive', async () => {
+    await expect(
+      parse({
+        '_rels/.rels': rels('word/%64ocument.xml'),
+        'word/document.xml': documentXml('Uno'),
+        'word/%64ocument.xml': documentXml('Due'),
+      }),
+    ).rejects.toThrow(/more than one/);
+  });
+
+  it.each(['word/%64ocument.xml', 'word/100%.xml'])('reads the one part %s names', async (name) => {
+    const entry = name.replace('%64', 'd');
+    const text = await textOf({ '_rels/.rels': rels(name), [entry]: documentXml('Uno') });
+    expect(text).toBe('Uno');
   });
 
   it('refuses a second relationships part written with a backslash', async () => {
