@@ -6,7 +6,7 @@
 
 The default address is `http://127.0.0.1:7411/api/v1`. Use `lc serve --port` to pick another port. The server binds only to loopback.
 
-Every response the API writes carries `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
+Every response with a body carries `Cache-Control: no-store` and `X-Content-Type-Options: nosniff`.
 
 ### Authentication
 
