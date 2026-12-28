@@ -1,5 +1,6 @@
 import { DOCX_APPEARANCE_SOURCE } from './docx-appearance-worker-source.js';
 import { DOCX_STYLES_SOURCE } from './docx-styles-worker-source.js';
+import { DOCX_TABLES_SOURCE } from './docx-tables-worker-source.js';
 import { DOCX_ZIP_READER_SOURCE } from './docx-zip-worker-source.js';
 
 /**
@@ -30,6 +31,7 @@ const { Inflate } = require(workerData.fflatePath);
 ${DOCX_ZIP_READER_SOURCE}
 ${DOCX_APPEARANCE_SOURCE}
 ${DOCX_STYLES_SOURCE}
+${DOCX_TABLES_SOURCE}
 
 const WORD_NAMESPACES = new Set([
   'http://schemas.openxmlformats.org/wordprocessingml/2006/main',
@@ -75,34 +77,10 @@ function styleId(node, properties, reference) {
   return wordAttribute(wordChild(wordChild(node, properties), reference), 'val');
 }
 
-// What is behind text once an element with this shading (undefined: not set, null: none) is entered.
-function shaded(outer, shade) {
-  return shade ? { ...outer, backgrounds: [shade], isCovered: true } : outer;
-}
-
 // The formatting that applies inside a table, paragraph or run. Hiding a paragraph mark or web-only
 // hiding (w:webHidden) leaves the text visible in the document, so those are read.
 const CONTEXTS = {
-  tbl: (node, outer, styles) => {
-    const table = styles.format('table', styleId(node, 'tblPr', 'tblStyle'));
-    const { backgrounds } = shaded(outer, shadeOf(node, 'tblPr') ?? table.tableShade);
-    return {
-      ...outer,
-      table,
-      behindTable: outer.backgrounds,
-      isCovered: false,
-      backgrounds: extremes([
-        ...backgrounds,
-        ...table.parts.map((part) => part.tableShade).filter(Boolean),
-      ]),
-    };
-  },
-  tc: (node, outer) => {
-    const shade = shadeOf(node, 'tcPr');
-    // A cell set to no fill shows what is behind the table, not the fill of the table style.
-    if (shade === null) return { ...outer, backgrounds: outer.behindTable, isCovered: true };
-    return shaded(outer, shade);
-  },
+  ...TABLE_CONTEXTS,
   p: (node, outer, styles) => {
     const paragraph = styles.format('paragraph', styleId(node, 'pPr', 'pStyle'));
     const direct = shadeOf(node, 'pPr');
@@ -119,7 +97,7 @@ const CONTEXTS = {
     const weaker = [table, styles.defaults];
     const faint =
       isFaint([...stronger, ...weaker], outer.backgrounds) ||
-      table.parts.some(
+      outer.parts.some(
         (part) =>
           (part.hidden !== undefined &&
             isHidden(direct, character, paragraph, part, styles.defaults)) ||
@@ -134,7 +112,7 @@ function readBody(body, styles) {
   let current = '';
   let possiblyInvisible = false;
   let context = {
-    hidden: false, faint: false, paragraph: {}, table: { parts: [] }, backgrounds: [WHITE], behindTable: [WHITE],
+    hidden: false, faint: false, paragraph: {}, table: {}, parts: [], backgrounds: [WHITE], behindTable: [WHITE],
     isCovered: false,
   };
   const outerContexts = [];

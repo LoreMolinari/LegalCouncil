@@ -12,8 +12,8 @@
  *
  * The styles also give the colour, size and shading of text (see docx-appearance-worker-source.ts).
  * What a table style sets for the whole table wins over its own formatting. What it sets for some
- * cells only (PARTIAL_PARTS), such as a header row, is listed on its own: which cells get it is not
- * worked out, so text it may hide is kept and flagged.
+ * cells only (PARTIAL_PARTS), such as a header row, is listed on its own. Which cells get it is not
+ * certain (see docx-tables-worker-source.ts), so text it may hide is kept and flagged.
  *
  * Expects `parseStringPromise` from xml2js and the helpers of docx-worker-source.ts in scope.
  */
@@ -71,7 +71,9 @@ function tableFormat(format) {
     }
     return own;
   };
-  const parts = PARTIAL_PARTS.map(partFormat).filter((part) => Object.keys(part).length > 0);
+  const parts = PARTIAL_PARTS.map((type) => ({ type, ...partFormat(type) })).filter(
+    (part) => Object.keys(part).length > 1,
+  );
   return { ...format, ...partFormat('wholeTable'), parts };
 }
 

@@ -141,6 +141,52 @@ describe('DOCX text that may be invisible', () => {
     },
   );
 
+  describe('in a table whose style formats some cells', () => {
+    const white = `<w:rPr>${color('FFFFFF')}</w:rPr>`;
+    const dark = `<w:tcPr>${fill('4472C4')}</w:tcPr>`;
+    const part = (type: string, content: string) =>
+      `<w:tblStylePr w:type="${type}">${content}</w:tblStylePr>`;
+    /** A 3 by 3 table with this cell in the given place, and rows wrapped in this element. */
+    const grid = (row: number, column: number, cell: string, wrap = (rows: string) => rows) => {
+      const plain = `<w:tc>${p(run('', 'Altro'))}</w:tc>`;
+      const rows = [0, 1, 2].map((y) => {
+        const cells = [0, 1, 2].map((x) => (y === row && x === column ? cell : plain));
+        return `<w:tr>${cells.join('')}</w:tr>`;
+      });
+      return `<w:tbl><w:tblPr><w:tblStyle w:val="Grid"/></w:tblPr>${wrap(rows.join(''))}</w:tbl>`;
+    };
+    const shaded = `<w:tc><w:tcPr>${fill('FFF2CC')}</w:tcPr>${p(run(''))}</w:tc>`;
+    const direct = `<w:tc>${p(WHITE)}</w:tc>`;
+    const inContent = (rows: string) => `<w:sdt><w:sdtContent>${rows}</w:sdtContent></w:sdt>`;
+
+    it.each([
+      ['a light body cell', 'firstRow', 1, 1, shaded, false],
+      ['a light header cell', 'firstRow', 0, 1, shaded, true],
+      ['a light cell of the last row', 'lastRow', 2, 1, shaded, true],
+      ['a light cell above the last row', 'lastRow', 1, 1, shaded, false],
+      ['a light cell of the first column', 'firstCol', 1, 0, shaded, true],
+      ['a light cell of the last column', 'lastCol', 1, 2, shaded, true],
+      ['a light cell between the columns', 'lastCol', 1, 1, shaded, false],
+      ['a light corner', 'nwCell', 0, 0, shaded, true],
+      ['a light cell beside the corner', 'nwCell', 0, 1, shaded, false],
+      ['a light cell that a band may cover', 'band1Horz', 1, 1, shaded, true],
+      ['direct white text in a dark header', 'firstRow', 0, 1, direct, false],
+      ['direct white text below a dark header', 'firstRow', 1, 1, direct, true],
+    ])('judges %s (%s)', async (_name, type, row, column, cell, expected) => {
+      const styles = style('table', 'Grid', part(type, white + dark));
+      expect(await isFlagged(grid(row, column, cell), styles)).toBe(expected);
+      expect(await isFlagged(grid(row, column, cell, inContent), styles)).toBe(expected);
+    });
+
+    it('takes the first row that is not deleted as the header', async () => {
+      const deleted = '<w:tr><w:trPr><w:del/></w:trPr><w:tc><w:p/></w:tc></w:tr>';
+      const body = grid(0, 1, shaded, (rows) => deleted + rows);
+      expect(await isFlagged(body, style('table', 'Grid', part('firstRow', white + dark)))).toBe(
+        true,
+      );
+    });
+  });
+
   it('compares the text colour of some cells with what is really behind the text', async () => {
     const tblStyle = '<w:tblStyle w:val="Grid"/>';
     const white = `<w:rPr>${color('FFFFFF')}</w:rPr>`;
