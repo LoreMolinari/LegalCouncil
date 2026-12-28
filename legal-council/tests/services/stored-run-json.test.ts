@@ -3,6 +3,7 @@ import type Database from 'better-sqlite3';
 import { closeDb, getRunById, openTestDb } from '../../src/db/index.js';
 import { LaunchRegistry } from '../../src/services/launch-registry.js';
 import { estimatePendingRun } from '../../src/services/run-estimate.js';
+import { parseProfile } from '../../src/services/run-setup.js';
 import { validateLaunch } from '../../src/services/run-launch.js';
 import type { RunModel } from '../../src/services/run-providers.js';
 import { getRunResults } from '../../src/services/run-reads.js';
@@ -86,4 +87,8 @@ describe('a corrupt stored JSON column', () => {
     ).rejects.toEqual(refusal);
     expect(getRunById(db, runId)?.status).toBe('pending');
   });
+});
+
+it.each([null, [], 42, 'full'])('refuses the profile %j of a caller', (profile) => {
+  expect(() => parseProfile(profile as never)).toThrow('profile must be an object');
 });

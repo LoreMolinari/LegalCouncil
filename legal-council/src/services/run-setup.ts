@@ -55,6 +55,8 @@ const AXIS_TEXT_FIELDS = ['derived_value', 'label', 'effective_value', 'prompt_f
 export function parseProfile(
   input: Partial<Record<keyof SimulationProfile, unknown>> | undefined,
 ): SimulationProfile {
+  if (input !== undefined && (typeof input !== 'object' || input === null || Array.isArray(input)))
+    throw new ServiceError('validation', 'profile must be an object');
   const unknownKeys = Object.keys(input ?? {}).filter((key) => !PROFILE_KEYS.includes(key));
   if (unknownKeys.length > 0) {
     throw new ServiceError(
