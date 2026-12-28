@@ -14,6 +14,7 @@ import {
   setConfigValue,
 } from '../services/settings.js';
 import { emitEvent, outputMode, printDocument, printLines } from './output.js';
+import { escapeControl } from './format.js';
 import { fail } from './fail.js';
 
 function withDb<T>(fn: (db: ReturnType<typeof openDb>) => T): T {
@@ -54,7 +55,7 @@ export function registerConfigCommands(program: Command): void {
         lines.push(
           `  ${entry.key}`,
           `    default: ${entry.default}${marker}`,
-          `    current: ${displayValue}`,
+          `    current: ${escapeControl(displayValue)}`,
           `    ${entry.description}`,
           '',
         );
@@ -78,7 +79,7 @@ export function registerConfigCommands(program: Command): void {
       }
       const entry = CONFIG_KEYS.find((e) => e.key === key);
       const displayValue = entry?.sensitive ? '••••' : stored;
-      printLines(mode, [`Set ${key} = ${displayValue}`]);
+      printLines(mode, [`Set ${key} = ${escapeControl(displayValue)}`]);
       emitEvent(mode, 'config_set', { key, value: displayValue });
     });
 

@@ -10,6 +10,7 @@ import type { Command } from 'commander';
 import process from 'node:process';
 import type { OutputMode } from '../output.js';
 import { emitEvent, flushNdjson, outputMode, printLines } from '../output.js';
+import { escapeControl } from '../format.js';
 import { fail } from '../fail.js';
 import {
   DEFAULT_API_HOST,
@@ -92,7 +93,7 @@ async function loadRunForAttach(
   if (opts.subRun) validateSubRun(run, runId, opts.subRun, mode);
 
   printLines(mode, [
-    `Status: ${run.status}`,
+    `Status: ${escapeControl(run.status)}`,
     `Sub-runs: ${run.n_runs}`,
     `Spend so far: $${run.spend_usd.toFixed(2)}`,
     `Cap: $${run.cost_cap_usd.toFixed(2)}`,

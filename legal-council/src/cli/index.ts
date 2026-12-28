@@ -57,6 +57,7 @@ import { registerServeCommands } from './serve.js';
 import { registerRoomCommands } from './room/index.js';
 import { showDisclaimer, markDisclaimerShown, needsDisclaimerShow } from './disclaimer.js';
 import { emitEvent, flushNdjson, outputMode, printDocument, printLines } from './output.js';
+import { escapeControl } from './format.js';
 import { fail } from './fail.js';
 import { VERSION } from '../version.js';
 
@@ -156,11 +157,11 @@ program
         setConfigValue(db, 'default_provider', provider);
         if (options.model) {
           setConfigValue(db, 'default_model', options.model);
-          say(`  Default model set to: ${options.model}`);
+          say(`  Default model set to: ${escapeControl(options.model)}`);
         }
         if (options.baseUrl) {
           setConfigValue(db, 'litellm_base_url', options.baseUrl);
-          say(`  LiteLLM proxy URL set to: ${options.baseUrl}`);
+          say(`  LiteLLM proxy URL set to: ${escapeControl(options.baseUrl)}`);
         }
       } catch (err) {
         fail(mode, err);

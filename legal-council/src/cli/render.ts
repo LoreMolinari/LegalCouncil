@@ -364,7 +364,7 @@ export function keyListLines(
   const lines = ['┌ Configured API Keys ───────────────────────────────────', ''];
   for (const key of keys) {
     lines.push(
-      `  ${key.provider.padEnd(12)} ${(key.label || '(no label)').padEnd(20)} ${key.created_at}`,
+      `  ${key.provider.padEnd(12)} ${escapeControl(key.label || '(no label)').padEnd(20)} ${key.created_at}`,
     );
   }
   lines.push(`\nTotal: ${keys.length} provider(s)`);

@@ -84,7 +84,7 @@ function maybePrintPhaseHeader(
   const phaseId = entry.phase_id;
   if (!observed.has(subRun) || observed.get(subRun) !== phaseId) {
     observed.set(subRun, phaseId);
-    printLines(mode, [`── ${subRun}: ${escapeControl(phaseId)} ──`]);
+    printLines(mode, [`── ${escapeControl(subRun)}: ${escapeControl(phaseId)} ──`]);
   }
 }
 
