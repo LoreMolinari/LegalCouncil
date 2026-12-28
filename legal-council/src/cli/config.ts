@@ -16,6 +16,7 @@ import {
 import { emitEvent, outputMode, printDocument, printLines } from './output.js';
 import { escapeControl } from './format.js';
 import { fail } from './fail.js';
+import { warnLocalhostProxy } from './localhost-warning.js';
 
 function withDb<T>(fn: (db: ReturnType<typeof openDb>) => T): T {
   const db = openDb();
@@ -24,6 +25,21 @@ function withDb<T>(fn: (db: ReturnType<typeof openDb>) => T): T {
   } finally {
     closeDb();
   }
+}
+
+function setAction(program: Command, key: string, value: string): void {
+  const mode = outputMode(program);
+  let stored: string;
+  try {
+    stored = withDb((db) => setConfigValue(db, key, value));
+  } catch (err) {
+    fail(mode, err);
+  }
+  const entry = CONFIG_KEYS.find((e) => e.key === key);
+  const displayValue = entry?.sensitive ? '••••' : stored;
+  printLines(mode, [`Set ${key} = ${escapeControl(displayValue)}`]);
+  if (key === 'litellm_base_url') warnLocalhostProxy(stored);
+  emitEvent(mode, 'config_set', { key, value: displayValue });
 }
 
 export function registerConfigCommands(program: Command): void {
@@ -69,19 +85,7 @@ export function registerConfigCommands(program: Command): void {
   configCmd
     .command('set <key> <value>')
     .description('Set a configuration value')
-    .action((key: string, value: string) => {
-      const mode = outputMode(program);
-      let stored: string;
-      try {
-        stored = withDb((db) => setConfigValue(db, key, value));
-      } catch (err) {
-        fail(mode, err);
-      }
-      const entry = CONFIG_KEYS.find((e) => e.key === key);
-      const displayValue = entry?.sensitive ? '••••' : stored;
-      printLines(mode, [`Set ${key} = ${escapeControl(displayValue)}`]);
-      emitEvent(mode, 'config_set', { key, value: displayValue });
-    });
+    .action((key: string, value: string) => setAction(program, key, value));
 
   // config reset
   configCmd

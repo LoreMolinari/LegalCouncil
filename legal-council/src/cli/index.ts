@@ -59,6 +59,7 @@ import { showDisclaimer, markDisclaimerShown, needsDisclaimerShow } from './disc
 import { emitEvent, flushNdjson, outputMode, printDocument, printLines } from './output.js';
 import { escapeControl } from './format.js';
 import { fail } from './fail.js';
+import { warnLocalhostProxy } from './localhost-warning.js';
 import { VERSION } from '../version.js';
 
 // ─── Program Setup ───────────────────────────────────────────────────────────
@@ -162,7 +163,12 @@ program
         if (options.baseUrl) {
           setConfigValue(db, 'litellm_base_url', options.baseUrl);
           say(`  LiteLLM proxy URL set to: ${escapeControl(options.baseUrl)}`);
+          warnLocalhostProxy(options.baseUrl);
         }
+        // A stored address or an environment override is the one a launch will use.
+        const effectiveUrl = readConfig(db).litellm_base_url.value;
+        if (provider === 'litellm' && effectiveUrl !== options.baseUrl?.trim())
+          warnLocalhostProxy(effectiveUrl);
       } catch (err) {
         fail(mode, err);
       } finally {

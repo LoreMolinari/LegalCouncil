@@ -8,6 +8,7 @@ import {
   type LaunchDestination,
 } from '../../services/run-launch.js';
 import { ServiceError } from '../../services/errors.js';
+import { warnLocalhostProxy } from '../localhost-warning.js';
 import { capConfirmed, destinationLines } from '../launch-confirm.js';
 import { estimatePendingRun } from '../../services/run-estimate.js';
 import { resolveLaunchCap } from '../../services/run-setup.js';
@@ -101,6 +102,7 @@ async function confirmLaunch(
   // Price the provider and model configured now; they may differ from those at creation.
   const estimate = run.status === 'pending' ? estimatePendingRun(db, run.id, cap) : run;
   printLines(mode, confirmationLines(estimate, cap, destination));
+  warnLocalhostProxy(destination.baseUrl);
   const interactive = mode === 'human' && process.stdin.isTTY && process.stdout.isTTY;
   if (!interactive) {
     throw new ServiceError(
@@ -157,6 +159,14 @@ function launchCap(run: RunView, options: RunLaunchOptions): number {
   return resolveLaunchCap(run.id, run.cost_cap_usd, requested);
 }
 
+/** First Ctrl+C stops at the next turn boundary; a second one exits immediately. */
+function stopOnInterrupt(mode: OutputMode, handle: { stop: () => void }): void {
+  process.once('SIGINT', () => {
+    printLines(mode, ['\nStopping after the current act…']);
+    handle.stop();
+  });
+}
+
 /** The launch flow of `runs launch`: confirmation, streamed events, outcomes and the closing line. */
 export async function launchRun(
   db: Database.Database,
@@ -178,6 +188,8 @@ export async function launchRun(
     // Settings can change while the prompt waits. Check in the same tick as the launch, which
     // reads them again before its first await.
     assertLaunchDestination(db, confirmed);
+  } else {
+    warnLocalhostProxy(currentLaunchDestination(db).baseUrl);
   }
 
   emitEvent(mode, 'run_started', {
@@ -194,11 +206,7 @@ export async function launchRun(
     onCost: costForwarder(mode),
   });
 
-  // First Ctrl+C stops at the next turn boundary; a second one exits immediately.
-  process.once('SIGINT', () => {
-    printLines(mode, ['\nStopping after the current act…']);
-    handle.stop();
-  });
+  stopOnInterrupt(mode, handle);
 
   printLines(mode, [`\nLaunching run ${runId}…`]);
   const outcome = await handle.done;

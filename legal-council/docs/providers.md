@@ -29,6 +29,17 @@ Legal Council now uses another library for the OS keychain, and nothing is copie
 
 You can then delete the old entries in the system's keychain tool: Keychain Access on macOS, Credential Manager on Windows, or Passwords and Keys (Seahorse) or KWalletManager on Linux. Look for the name `legal-council`. If you delete the new entry too, enter the key again.
 
+## LiteLLM on this computer
+
+Give the proxy URL as `http://127.0.0.1:4000`, not `http://localhost:4000`. The name `localhost` covers both `127.0.0.1` and `::1`. If the proxy listens on only one of them, another program can listen on the same port of the other and receive the case data and the proxy key.
+
+A `localhost` address, or one ending in `.localhost`, keeps working. The app warns and suggests the same address with `127.0.0.1`:
+
+- when you save it, with `config set`, `setup` or in Settings
+- before data is sent, in `runs launch` (also with `--yes`), `room start`, AI drafting and the launch panel of the web interface
+
+The CLI prints the warning to stderr, so JSON and NDJSON output is not affected. An address from `LC_CONFIG_LITELLM_BASE_URL` counts too. If the proxy listens only on `::1`, use `http://[::1]:4000`. With HTTPS, the proxy's certificate must cover the address you use.
+
 ## Confirm disclosure for AI drafting
 
 The default dossier draft runs locally. Use `--ai` to review the provider, endpoint and model before sending extracted document text. The following command displays the destination and exits without drafting when you have not confirmed it:

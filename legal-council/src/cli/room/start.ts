@@ -31,6 +31,7 @@ import {
 import { followRun } from './follow.js';
 import { escapeControl } from '../format.js';
 import { parseRunCountFlag, parseUsdFlag } from '../numeric-flags.js';
+import { warnLocalhostProxy } from '../localhost-warning.js';
 import { capConfirmed, destinationLines } from '../launch-confirm.js';
 import { launchDestinationFor, type LaunchDestination } from '../../services/run-launch.js';
 
@@ -137,6 +138,7 @@ async function confirmLaunch(
     '',
   ]);
 
+  warnLocalhostProxy(destination.baseUrl);
   const shownCap = opts.costCap ?? estimate.suggested_cap_usd.toFixed(2);
   if (!(await capConfirmed(mode, Number(shownCap)))) process.exit(1);
   return { estimate, destination, cap: Number(shownCap) };

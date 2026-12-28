@@ -30,6 +30,7 @@ let api: string;
 let home: string;
 let requests: Recorded[] = [];
 let hostileReads = 0;
+let engineSettings: Record<string, string> = { default_provider: 'mock' };
 
 const run = (status: string, active = false) => ({
   id: 'r1',
@@ -49,7 +50,7 @@ const run = (status: string, active = false) => ({
 function answer(method: string, path: string): unknown {
   if (path === '/api/v1/cases/c1') return { case: { id: 'c1', dossier_finalized: true } };
   if (path === '/api/v1/procedures') return { procedures: [{ id: 'civil_ordinary' }] };
-  if (path === '/api/v1/settings') return { config: { default_provider: 'mock' } };
+  if (path === '/api/v1/settings') return { config: engineSettings };
   if (path === '/api/v1/cases/c1/runs/estimate') {
     const estimate = { n_runs: 1, cost_estimate_usd: 40, cost_per_run_usd: 40 };
     return { estimate: { ...estimate, suggested_cap_usd: 57.3 } };
@@ -144,6 +145,22 @@ describe('lc room start at a terminal', () => {
     expect(result.stdout).not.toContain('ndjson_ended');
     const created = requests.find((r) => r.path === '/api/v1/cases/c1/runs');
     expect(created?.body.cost_cap_usd).toBe(57.3);
+  });
+
+  it('warns about a localhost proxy before asking for the cap', async () => {
+    engineSettings = {
+      default_provider: 'litellm',
+      default_model: 'model',
+      litellm_base_url: 'http://localhost:4000/v1',
+    };
+    try {
+      const result = await startC1('0\n');
+      expect(stripAnsi(result.stderr)).toContain('Use http://127.0.0.1:4000/v1 instead');
+      expect(createdRun()).toBe(false);
+    } finally {
+      engineSettings = { default_provider: 'mock' };
+    }
+    expect((await startC1('0\n')).stderr).not.toContain('another program');
   });
 
   it('shows the cap with a single dollar sign', async () => {

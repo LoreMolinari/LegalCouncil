@@ -25,6 +25,8 @@ You control the case documents you add. Simulated rulings are not legally bindin
 
 ## Computers shared with other users
 
+If you use a LiteLLM proxy on this computer, set its address with `127.0.0.1`, not `localhost`. Another program, also one of another user, can listen on the same port of the other loopback address and receive the case data and the proxy key. The app warns about such an address but does not refuse it. See [LiteLLM on this computer](providers.md#litellm-on-this-computer).
+
 `lc serve` uses the fixed port 7411 unless you choose another. While it is stopped, another user of the same computer can run a server on that port. If you open the address at that time, for example from an old tab, their page can leave a service worker in your browser. That worker could later read the key in your GUI link.
 
 On a shared computer, use a random free port, which makes a new browser origin each time:

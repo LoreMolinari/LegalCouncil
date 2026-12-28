@@ -6,6 +6,8 @@ import { openDb, closeDb } from '../../db/connection.js';
 import { emitEvent, outputMode, printDocument, printLines } from '../output.js';
 import { dossierDraftLines } from '../render.js';
 import { fail } from '../fail.js';
+import { warnLocalhostProxy } from '../localhost-warning.js';
+import { currentLaunchDestination } from '../../services/run-launch.js';
 import { ServiceError } from '../../services/errors.js';
 
 interface DraftConfirmation {
@@ -60,6 +62,7 @@ export function registerDossierDraft(cases: Command, program: Command): void {
         try {
           let dossier;
           if (options.ai) {
+            warnLocalhostProxy(currentLaunchDestination(db).baseUrl);
             await requireDraftDisclosure(db, caseId, options);
             printLines(mode, [`Running AI extraction for case ${caseId}…`]);
             dossier = await workspace.draftDossierWithAi(db, caseId, {

@@ -12,6 +12,7 @@ import { assertWithinGlobalBudget, GlobalBudgetExceeded } from '../db/global-bud
 import { parseGlobalBudget } from '../types/global-budget.js';
 import { isLoopbackHost } from '../types/loopback-host.js';
 import { ServiceError } from './errors.js';
+import { localhostProxySuggestion } from './localhost-proxy.js';
 import { environmentDraftingModel, LAUNCH_PROVIDERS, providerStatuses } from './credentials.js';
 
 export interface ConfigEntry {
@@ -362,6 +363,7 @@ export function settingsView(db: Database.Database): {
   providers: Array<{ id: string; key_configured: boolean; source: string }>;
   disclaimer_acknowledged: boolean;
   drafting_model: string;
+  litellm_base_url_suggestion: string | null;
 } {
   const readings = readConfig(db);
   const config = Object.fromEntries(
@@ -376,5 +378,6 @@ export function settingsView(db: Database.Database): {
     providers: providerStatuses(db),
     disclaimer_acknowledged: Boolean(loadDisclaimerState(db)),
     drafting_model: effectiveDraftingModel(readings),
+    litellm_base_url_suggestion: localhostProxySuggestion(readings.litellm_base_url.value) ?? null,
   };
 }
