@@ -130,3 +130,26 @@ describe('litellm_base_url characters that change the request target', () => {
     );
   });
 });
+
+describe('the drafting model in the settings view', () => {
+  let db: Database.Database;
+
+  beforeEach(() => {
+    db = openTestDb();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    closeDb();
+  });
+
+  it('shows LEGAL_COUNCIL_MODEL over default_model, and mock for the mock provider', () => {
+    vi.stubEnv('LC_CONFIG_DEFAULT_PROVIDER', 'openai');
+    vi.stubEnv('LC_CONFIG_DEFAULT_MODEL', 'run-model');
+    expect(settingsView(db).drafting_model).toBe('run-model');
+    vi.stubEnv('LEGAL_COUNCIL_MODEL', 'draft-model');
+    expect(settingsView(db).drafting_model).toBe('draft-model');
+    vi.stubEnv('LC_CONFIG_DEFAULT_PROVIDER', 'mock');
+    expect(settingsView(db).drafting_model).toBe('mock');
+  });
+});

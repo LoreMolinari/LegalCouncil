@@ -158,6 +158,7 @@ export type DossierDraftBody =
       provider_disclosure_confirmed: true;
       expected_provider: string;
       expected_base_url: string;
+      expected_model: string;
     };
 
 /** types/engine.ts RoleKind. */
@@ -324,4 +325,6 @@ export interface SettingsView {
   config_sources: Record<string, ConfigSource>;
   providers: ProviderStatus[];
   disclaimer_acknowledged: boolean;
+  /** services/settings.ts effectiveDraftingModel: the model AI drafting calls (`mock` for mock). */
+  drafting_model: string;
 }

@@ -21,20 +21,20 @@ Do not pass a raw key as a command argument. If the keychain is unavailable, sup
 
 ## Confirm disclosure for AI drafting
 
-The default dossier draft runs locally. Use `--ai` to review the provider and endpoint before sending extracted document text. The following command displays the destination and exits without drafting when you have not confirmed it:
+The default dossier draft runs locally. Use `--ai` to review the provider, endpoint and model before sending extracted document text. The following command displays the destination and exits without drafting when you have not confirmed it:
 
 ```bash
 node dist/cli/index.js cases draft-dossier "$case_id" --ai
 ```
 
-After reviewing the destination, pass the values it displayed. This example confirms OpenAI:
+After reviewing the destination, pass the values it displayed. This example confirms OpenAI, with `drafting_model` set to the model the command displayed:
 
 ```bash
 node dist/cli/index.js cases draft-dossier "$case_id" --ai --confirm-provider-disclosure \
-  --expected-provider openai --expected-base-url https://api.openai.com/v1
+  --expected-provider openai --expected-base-url https://api.openai.com/v1 --expected-model "$drafting_model"
 ```
 
-Use the displayed proxy URL for LiteLLM. Use an empty URL for `mock`. If the destination changes, review and confirm it again. Drafting uses the configured model unless `LEGAL_COUNCIL_MODEL` overrides it. See [what text leaves your device](privacy.md#data-handling).
+Use the displayed proxy URL for LiteLLM. Use an empty URL and the model `mock` for `mock`. Drafting uses the configured model unless `LEGAL_COUNCIL_MODEL` overrides it; the disclosure, the GUI and `GET /settings` (`drafting_model`) show the model drafting will call. If the provider, endpoint or model changes, review and confirm it again. See [what text leaves your device](privacy.md#data-handling).
 
 ## Review costs before launch
 

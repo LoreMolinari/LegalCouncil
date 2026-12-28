@@ -150,6 +150,7 @@ describe('demo seed', () => {
       providerDisclosureConfirmed: true,
       expectedProvider: 'mock',
       expectedBaseUrl: '',
+      expectedModel: 'mock',
     });
     expect(dossier.facts).toContain('frode');
     expect(extract).toHaveBeenCalledOnce();

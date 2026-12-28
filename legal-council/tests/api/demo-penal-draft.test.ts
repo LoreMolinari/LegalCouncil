@@ -57,12 +57,33 @@ describe('penal demo API drafting', () => {
       expected_base_url: '',
     });
     expect(incompleteUrl.status).toBe(400);
+    const settings = await fetch(`${base}/api/v1/settings`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    expect(((await settings.json()) as { drafting_model: string }).drafting_model).toBe('mock');
+    const noModel = await post('dossier/draft', {
+      mode: 'ai',
+      provider_disclosure_confirmed: true,
+      expected_provider: 'mock',
+      expected_base_url: '',
+    });
+    expect(noModel.status).toBe(428);
+    expect(JSON.stringify(await noModel.json())).toContain('with model mock');
+    const otherModel = await post('dossier/draft', {
+      mode: 'ai',
+      provider_disclosure_confirmed: true,
+      expected_provider: 'mock',
+      expected_base_url: '',
+      expected_model: 'gpt-other',
+    });
+    expect(otherModel.status).toBe(428);
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     const stale = await post('dossier/draft', {
       mode: 'ai',
       provider_disclosure_confirmed: true,
       expected_provider: 'openai',
       expected_base_url: 'https://api.openai.com/v1',
+      expected_model: 'test-model',
     });
     expect(stale.status).toBe(428);
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -72,6 +93,7 @@ describe('penal demo API drafting', () => {
       provider_disclosure_confirmed: true,
       expected_provider: 'mock',
       expected_base_url: 'https://old-proxy.example/v1',
+      expected_model: 'mock',
     });
     expect(staleUrl.status).toBe(428);
     expect(extract).not.toHaveBeenCalled();
@@ -81,6 +103,7 @@ describe('penal demo API drafting', () => {
       provider_disclosure_confirmed: true,
       expected_provider: 'mock',
       expected_base_url: '',
+      expected_model: 'mock',
     });
     expect(drafted.status).toBe(200);
     expect(await drafted.json()).toMatchObject({
@@ -103,6 +126,7 @@ describe('penal demo API drafting', () => {
           provider_disclosure_confirmed: true,
           expected_provider: 'mock',
           expected_base_url: '',
+          expected_model: 'mock',
         }),
       });
       expect(response.status).toBe(428);

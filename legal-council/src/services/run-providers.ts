@@ -4,13 +4,13 @@
  * defaults are decided here and nowhere else.
  */
 
+import { ENV_NAMES, environmentKey, loadProviderKeysIntoEnvironment } from './credentials.js';
 import {
-  ENV_NAMES,
-  environmentDraftingModel,
-  environmentKey,
-  loadProviderKeysIntoEnvironment,
-} from './credentials.js';
-import { readConfig, validateConfigValue, type ConfigReading } from './settings.js';
+  effectiveDraftingModel,
+  readConfig,
+  validateConfigValue,
+  type ConfigReading,
+} from './settings.js';
 import { ServiceError } from './errors.js';
 import { DEFAULT_MAX_OUTPUT_TOKENS } from './run-setup.js';
 import { OpenAICompatibleAgentProvider } from '../engine/turn-resolution.js';
@@ -64,7 +64,7 @@ export function primeProviderKeys(
 export async function draftingTargetFromSettings(
   db: Database.Database,
   log: (message: string) => void = () => {},
-  expectedDestination?: { provider: string; baseUrl: string },
+  expectedDestination?: { provider: string; baseUrl: string; model: string },
 ): Promise<DraftingTarget> {
   const settings = readConfig(db);
   const provider = settings.default_provider.value;
@@ -76,13 +76,16 @@ export async function draftingTargetFromSettings(
         : DIRECT_ENDPOINTS[provider];
   // Stored values are not checked again on read; refuse one an earlier build accepted.
   if (provider === 'litellm') validateConfigValue('litellm_base_url', baseUrl);
+  const model = effectiveDraftingModel(settings);
   if (
     expectedDestination &&
-    (expectedDestination.provider !== provider || expectedDestination.baseUrl !== baseUrl)
+    (expectedDestination.provider !== provider ||
+      expectedDestination.baseUrl !== baseUrl ||
+      expectedDestination.model !== model)
   ) {
     throw new ServiceError(
       'consent_required',
-      'The AI drafting destination changed. Refresh settings and confirm the current destination before trying again.',
+      'The AI drafting destination changed (provider, endpoint or model). Refresh settings and confirm the current destination before trying again.',
     );
   }
   if (provider === 'mock') return { provider, baseUrl: '', model: 'mock' };
@@ -92,7 +95,6 @@ export async function draftingTargetFromSettings(
       `AI drafting cannot use provider "${provider}". Change it in Settings or draft locally.`,
     );
   }
-  const model = environmentDraftingModel()?.trim() || settings.default_model.value.trim();
   if (!model) {
     throw new ServiceError(
       'precondition',

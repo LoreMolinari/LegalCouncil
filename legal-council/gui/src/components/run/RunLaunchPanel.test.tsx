@@ -45,6 +45,7 @@ function settingsView(config: Partial<SettingsView['config']>): SettingsView {
     },
     config_sources: {},
     disclaimer_acknowledged: false,
+    drafting_model: 'model-now',
     providers: [],
   };
 }

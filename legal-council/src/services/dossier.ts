@@ -18,7 +18,7 @@ import { readDocumentLocally } from './document-uploads.js';
 import { ExtractionProvider } from './drafting-provider.js';
 import { MockExtractionProvider } from './mock-drafting-provider.js';
 import { DIRECT_ENDPOINTS, draftingTargetFromSettings } from './run-providers.js';
-import { readConfig } from './settings.js';
+import { effectiveDraftingModel, readConfig } from './settings.js';
 import {
   ExtractionOrchestrator,
   SIDE_ATTRIBUTION_ERRORS,
@@ -184,17 +184,19 @@ interface AiDraftOptions {
   providerDisclosureConfirmed: boolean;
   expectedProvider?: string;
   expectedBaseUrl?: string;
+  expectedModel?: string;
 }
 
 function requireDraftDestination(
   db: Database.Database,
   options: AiDraftOptions,
-): { provider: string; baseUrl: string } {
+): { provider: string; baseUrl: string; model: string } {
   if (
     options.providerDisclosureConfirmed !== true ||
     typeof options.expectedProvider !== 'string' ||
     options.expectedProvider.length === 0 ||
-    typeof options.expectedBaseUrl !== 'string'
+    typeof options.expectedBaseUrl !== 'string' ||
+    typeof options.expectedModel !== 'string'
   ) {
     const settings = readConfig(db);
     const provider = settings.default_provider.value;
@@ -208,14 +210,16 @@ function requireDraftDestination(
             : provider === 'anthropic'
               ? `Anthropic at ${DIRECT_ENDPOINTS.anthropic}`
               : `the configured provider ${provider}`;
+    const model = effectiveDraftingModel(settings) || '(not configured)';
     throw new ServiceError(
       'consent_required',
-      `AI drafting uses ${destination}. Extracted document text may be sent there. Confirm this disclosure with the expected provider and base URL to continue.`,
+      `AI drafting uses ${destination} with model ${model}. Extracted document text may be sent there. Confirm this disclosure with the expected provider, base URL and model to continue.`,
     );
   }
   return {
     provider: options.expectedProvider,
     baseUrl: options.expectedBaseUrl,
+    model: options.expectedModel,
   };
 }
 

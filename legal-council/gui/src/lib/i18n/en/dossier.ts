@@ -33,10 +33,12 @@ export default {
       aiTitle: 'AI draft',
       aiHint:
         "Uses the extracted text of this case's documents to write the draft. Original files are not sent.",
-      aiProvider: 'Destination: {{destination}}. A proxy may forward text to another provider.',
+      aiProvider:
+        'Destination: {{destination}}, model {{model}}. A proxy may forward text to another provider.',
       aiProviderUnknown: 'Destination unavailable. Check Settings before drafting.',
       mockDestination: 'Offline mock (no network)',
       urlMissing: 'proxy URL not configured',
+      modelMissing: 'not configured',
       aiConsent:
         'I understand that extracted document text may be sent to the destination above to draft the dossier.',
       ai: 'Create AI draft',

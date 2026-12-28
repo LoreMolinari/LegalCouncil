@@ -16,7 +16,7 @@ node dist/cli/index.js cases review-dossier "$case_id"
 node dist/cli/index.js cases finalize-dossier "$case_id"
 ```
 
-The local draft reads the managed copy of the document. It does not send text to a provider. If you want AI drafting, follow the [provider disclosure instructions](providers.md#confirm-disclosure-for-ai-drafting).
+The local draft reads the managed copy of the document. It does not send text to a provider. If you want AI drafting, follow the [provider disclosure instructions](providers.md#confirm-disclosure-for-ai-drafting): `--ai` shows the provider, endpoint and model, and you confirm them with `--confirm-provider-disclosure`, `--expected-provider`, `--expected-base-url` and `--expected-model`.
 
 ## Start a simulation and export the result
 

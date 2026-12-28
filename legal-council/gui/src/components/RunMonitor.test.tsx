@@ -85,6 +85,7 @@ describe('RunMonitor', () => {
       },
       config_sources: {},
       disclaimer_acknowledged: false,
+      drafting_model: 'gpt-test',
       providers: [],
     });
     vi.mocked(api.estimatePendingRun).mockResolvedValue({

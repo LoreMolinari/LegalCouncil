@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api, ApiError, type Dossier, type DossierPatch, type SettingsConfig } from '@/lib/api';
+import {
+  api,
+  ApiError,
+  type Dossier,
+  type DossierPatch,
+  type SettingsConfig,
+  type SettingsView,
+} from '@/lib/api';
 import { fieldsWithErrors } from '@/lib/field-errors';
 import { useLoad } from '@/hooks/useLoad';
 import { useSharedLoad } from '@/hooks/useSharedLoad';
@@ -25,13 +32,18 @@ interface Props {
 }
 
 function describeDraftDestination(
-  config: SettingsConfig | undefined,
+  view: SettingsView | undefined,
   t: ReturnType<typeof useTranslation>['t'],
 ) {
+  const config = view?.config;
+  // The server's effective drafting model, LEGAL_COUNCIL_MODEL included. Without it, no draft.
+  const model = typeof view?.drafting_model === 'string' ? view.drafting_model : undefined;
   const baseUrl = config ? providerBaseUrl(config) : undefined;
   const destinationKey =
-    config && baseUrl !== undefined ? JSON.stringify([config.default_provider, baseUrl]) : null;
-  const destination =
+    config && baseUrl !== undefined && model !== undefined
+      ? JSON.stringify([config.default_provider, baseUrl, model])
+      : null;
+  const known =
     config?.default_provider === 'mock'
       ? t('dossier.draft.mockDestination')
       : config?.default_provider === 'openai'
@@ -41,24 +53,29 @@ function describeDraftDestination(
           : config?.default_provider === 'litellm'
             ? `LiteLLM (${baseUrl || t('dossier.draft.urlMissing')})`
             : undefined;
+  const destination = model === undefined ? undefined : known;
   const providerText = destination
-    ? t('dossier.draft.aiProvider', { destination })
+    ? t('dossier.draft.aiProvider', {
+        destination,
+        model: model || t('dossier.draft.modelMissing'),
+      })
     : t('dossier.draft.aiProviderUnknown');
-  return { baseUrl, destinationKey, destination, providerText };
+  return { baseUrl, model, destinationKey, destination, providerText };
 }
 
 async function requestDossierDraft(
   caseId: string,
   kind: 'local' | 'ai',
   config: SettingsConfig | undefined,
-  baseUrl: string | undefined,
+  dest: { baseUrl: string | undefined; model: string | undefined },
 ): Promise<Dossier> {
   if (kind === 'local') return api.draftDossier(caseId, { mode: 'local' });
   return api.draftDossier(caseId, {
     mode: 'ai',
     provider_disclosure_confirmed: true,
     expected_provider: config!.default_provider,
-    expected_base_url: baseUrl!,
+    expected_base_url: dest.baseUrl!,
+    expected_model: dest.model!,
   });
 }
 
@@ -100,7 +117,7 @@ function useDossierController(caseId: string, onChanged?: () => void) {
   const state = useDossierFormState();
   const action = useAsyncAction<DossierActionKind>();
   const config = settingsLoad.data?.config;
-  const dest = describeDraftDestination(config, t);
+  const dest = describeDraftDestination(settingsLoad.data, t);
   const applyDossier = (next: Dossier, message?: string) => {
     dossierLoad.setData(next);
     if (message) toast.success(message);
@@ -116,7 +133,7 @@ function useDossierController(caseId: string, onChanged?: () => void) {
       state.setActionTitle(undefined);
       try {
         applyDossier(
-          await requestDossierDraft(caseId, kind, config, dest.baseUrl),
+          await requestDossierDraft(caseId, kind, config, dest),
           t('dossier.draft.done'),
         );
       } catch (err) {

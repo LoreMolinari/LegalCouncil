@@ -171,6 +171,7 @@ describe('offline mock provider', () => {
               providerDisclosureConfirmed: true,
               expectedProvider: 'mock',
               expectedBaseUrl: '',
+              expectedModel: 'mock',
             })
           : await draftDossierLocally(db, caseId);
       expect(dossier.facts).toContain('Il contratto');

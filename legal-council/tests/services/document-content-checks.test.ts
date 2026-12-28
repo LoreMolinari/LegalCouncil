@@ -99,6 +99,7 @@ describe('AI drafting failures', () => {
     providerDisclosureConfirmed: true,
     expectedProvider: 'openai',
     expectedBaseUrl: 'https://api.openai.com/v1',
+    expectedModel: 'test-model',
   };
 
   function useOpenAi() {

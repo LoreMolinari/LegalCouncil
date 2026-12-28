@@ -263,6 +263,8 @@ export const ROUTE_DEFINITIONS: readonly RouteDefinition[] = [
       const confirmed = booleanField(body, 'provider_disclosure_confirmed') === true;
       const expectedProvider = stringField(body, 'expected_provider', { optional: true });
       const expectedBaseUrl = stringField(body, 'expected_base_url', { optional: true });
+      // A missing model is not a malformed request: the 428 names the model to confirm.
+      const expectedModel = stringField(body, 'expected_model', { optional: true });
       if ((expectedProvider === undefined) !== (expectedBaseUrl === undefined)) {
         throw new HttpError(
           400,
@@ -277,6 +279,7 @@ export const ROUTE_DEFINITIONS: readonly RouteDefinition[] = [
             providerDisclosureConfirmed: confirmed,
             expectedProvider,
             expectedBaseUrl,
+            expectedModel,
           }),
         },
       };

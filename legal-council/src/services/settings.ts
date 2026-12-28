@@ -12,7 +12,7 @@ import { assertWithinGlobalBudget, GlobalBudgetExceeded } from '../db/global-bud
 import { parseGlobalBudget } from '../types/global-budget.js';
 import { isLoopbackHost } from '../types/loopback-host.js';
 import { ServiceError } from './errors.js';
-import { LAUNCH_PROVIDERS, providerStatuses } from './credentials.js';
+import { environmentDraftingModel, LAUNCH_PROVIDERS, providerStatuses } from './credentials.js';
 
 export interface ConfigEntry {
   key: string;
@@ -141,6 +141,16 @@ function readEnvOverride(key: string): string | undefined {
   if (raw === undefined || !VALIDATED_ENV_KEYS.has(key)) return raw;
   // The value is never echoed: an environment URL may carry credentials.
   return validateConfigValue(key, raw, name);
+}
+
+/**
+ * The model AI drafting calls: `mock` for the mock provider, otherwise LEGAL_COUNCIL_MODEL when set,
+ * else default_model. Empty when no model is configured. Drafting, its disclosure and GET /settings
+ * all read it here.
+ */
+export function effectiveDraftingModel(settings: Record<string, ConfigReading>): string {
+  if (settings.default_provider.value === 'mock') return 'mock';
+  return environmentDraftingModel()?.trim() || settings.default_model.value.trim();
 }
 
 /** Flat key → effective value map, for CLI output. */
@@ -338,6 +348,7 @@ export function settingsView(db: Database.Database): {
   config_sources: Record<string, string>;
   providers: Array<{ id: string; key_configured: boolean; source: string }>;
   disclaimer_acknowledged: boolean;
+  drafting_model: string;
 } {
   const readings = readConfig(db);
   const config = Object.fromEntries(
@@ -351,5 +362,6 @@ export function settingsView(db: Database.Database): {
     config_sources,
     providers: providerStatuses(db),
     disclaimer_acknowledged: Boolean(loadDisclaimerState(db)),
+    drafting_model: effectiveDraftingModel(readings),
   };
 }

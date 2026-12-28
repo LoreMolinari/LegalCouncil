@@ -107,6 +107,7 @@ const settings: SettingsView = {
   },
   config_sources: {},
   disclaimer_acknowledged: false,
+  drafting_model: 'gpt-test',
   providers: [{ id: 'openai', key_configured: false, source: 'none' }],
 };
 
