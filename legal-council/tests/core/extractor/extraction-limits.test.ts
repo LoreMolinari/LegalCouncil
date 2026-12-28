@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { deflateSync } from 'node:zlib';
 import { PdfParser } from '../../../src/core/extractor/pdf.js';
 import type { DocumentSource } from '../../../src/types/extractor.js';
 import { zlibDeflateBomb } from './bomb-fixtures.js';
@@ -47,6 +48,18 @@ describe('extraction resource limits', () => {
       suffix: ') Tj ET',
     });
     const data = pdfWithContentStream(stream, 'FlateDecode', 6);
+    await expect(new PdfParser().parseBytes(source, data)).rejects.toThrow(
+      /more than 20 million characters of text/,
+    );
+  }, 60_000);
+
+  it('refuses a page of millions of text items at the text cap, before holding them all', async () => {
+    // One page of five million lines of four characters: 25 million characters in about 60 kB.
+    const lines = "(abcd)' ".repeat(5_000_000);
+    const stream = deflateSync(
+      Buffer.from(`BT /F1 0.00001 Tf 0.00002 TL 20 250 Td ${lines}ET`, 'latin1'),
+    );
+    const data = pdfWithContentStream(stream, 'FlateDecode');
     await expect(new PdfParser().parseBytes(source, data)).rejects.toThrow(
       /more than 20 million characters of text/,
     );
