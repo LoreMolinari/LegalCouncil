@@ -26,6 +26,7 @@ import { projectSeats, type Seat, type SeatParticipation } from '../core/seats.j
 import type { ProcedureDefinition } from '../types/engine.js';
 import type { CaseRole } from '../types/domain.js';
 import { ServiceError } from './errors.js';
+import { parseStoredRunJson } from './stored-json.js';
 import type { LaunchRegistry } from './launch-registry.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -218,9 +219,9 @@ export function listCaseRuns(
   return buildViews(db, listTopLevelRunRows(db, caseId), registry);
 }
 
-function readPenalPart(json: unknown): OutcomeView['penal_part'] {
+function readPenalPart(runId: string, json: unknown): OutcomeView['penal_part'] {
   if (!json) return null;
-  const value: unknown = JSON.parse(String(json));
+  const value = parseStoredRunJson(runId, 'penal outcome', String(json));
   if (
     value &&
     typeof value === 'object' &&
@@ -252,7 +253,7 @@ export function listOutcomes(db: Database.Database, runId: string): OutcomeView[
     diritto: String(row.diritto),
     motivazione: String(row.motivazione),
     dispositivo: String(row.dispositivo),
-    penal_part: readPenalPart(row.penal_outcome_json),
+    penal_part: readPenalPart(runId, row.penal_outcome_json),
     total_spend_usd: Number(row.total_spend_usd),
     labelled_simulata: true,
   }));

@@ -12,6 +12,7 @@ import { estimateCost } from '../engine/cost-estimation.js';
 import { deriveAxesFromDossier } from '../engine/axis-derivation.js';
 import { readConfig } from './settings.js';
 import { ServiceError } from './errors.js';
+import { parseStoredRunJson } from './stored-json.js';
 import { MAX_COST_CAP_USD, findProcedure, validateSetup, type RunSetup } from './run-setup.js';
 import { assertPricedProxyModel, runOutputTokens } from './run-providers.js';
 import {
@@ -200,8 +201,12 @@ export function estimatePendingRun(db: Database.Database, runId: string): RunEst
     {
       procedureId: run.procedure_id,
       nRuns: run.n_runs,
-      profile: JSON.parse(run.profile_json || '{}') as RunSetup['profile'],
-      axes: JSON.parse(run.axes_json) as RunSetup['axes'],
+      profile: parseStoredRunJson(
+        runId,
+        'profile',
+        run.profile_json || '{}',
+      ) as RunSetup['profile'],
+      axes: parseStoredRunJson(runId, 'axes', run.axes_json) as RunSetup['axes'],
       capUsd: run.cost_cap_usd,
     },
     true,

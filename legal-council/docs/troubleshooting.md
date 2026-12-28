@@ -47,6 +47,7 @@ In messages, `lc` means `node dist/cli/index.js`, run from `legal-council/`.
 | `only pending runs can be launched` | A run starts once. Create a new run |
 | A run ended with an error or was interrupted | Read what it recorded in Results, then create a new run. Runs cannot be resumed |
 | A run stays `running` after a crash, or a case cannot be deleted | The app stopped during the run, or a provider call ended in an uncertain state. The run's budget stays reserved on purpose, because the provider may have charged for the call. No command releases it. Raise `global_budget_usd` to make room for new runs. A case with such a run [cannot be deleted](privacy.md#delete-a-case) |
+| `The stored ... of run ... is not valid JSON` | A saved run setting or result in the database no longer reads as the app wrote it, usually after a disk fault or a manual edit. The app refuses that run rather than guess. Restore the database from a backup. Other runs are not affected |
 
 ## Report a problem
 

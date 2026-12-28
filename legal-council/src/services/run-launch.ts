@@ -16,6 +16,7 @@ import { parseGlobalBudget } from '../types/global-budget.js';
 import { isLaunchProvider } from './credentials.js';
 import { readConfig } from './settings.js';
 import { ServiceError } from './errors.js';
+import { parseStoredRunJson } from './stored-json.js';
 import { MAX_COST_CAP_USD, findProcedure, validateAxes } from './run-setup.js';
 import { requireFinalizedDossier } from './run-estimate.js';
 import {
@@ -91,8 +92,12 @@ export async function validateLaunch(
     );
   }
   const provider = options.provider ?? modelFromSettings(settingsReading ?? readConfig(db));
-  const profile = JSON.parse(stored.profile_json || '{}') as SimulationProfile;
-  const axes = JSON.parse(run.axes_json) as unknown;
+  const profile = parseStoredRunJson(
+    runId,
+    'profile',
+    stored.profile_json || '{}',
+  ) as SimulationProfile;
+  const axes = parseStoredRunJson(runId, 'axes', run.axes_json);
   validateAxes(axes, false);
   return {
     registry: options.registry,
