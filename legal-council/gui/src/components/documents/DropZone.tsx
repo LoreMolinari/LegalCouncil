@@ -32,7 +32,8 @@ export default function DropZone({
       onDrop={(e) => {
         e.preventDefault();
         setDragging(false);
-        pick(e.dataTransfer.files);
+        // The picker is disabled during an upload; a drop must not start a second, overlapping batch.
+        if (progress === null) pick(e.dataTransfer.files);
       }}
     >
       <Upload
