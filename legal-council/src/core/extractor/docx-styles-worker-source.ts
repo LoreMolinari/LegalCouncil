@@ -18,6 +18,8 @@
  * Expects `parseStringPromise` from xml2js and the helpers of docx-worker-source.ts in scope.
  */
 export const DOCX_STYLES_SOURCE = String.raw`
+// Longer basedOn chains are refused: reading them takes time that grows with the square of the length.
+const MAX_STYLE_CHAIN = 100;
 const PARTIAL_PARTS = [
   'firstRow', 'lastRow', 'firstCol', 'lastCol', 'band1Vert', 'band2Vert', 'band1Horz', 'band2Horz',
   'neCell', 'nwCell', 'seCell', 'swCell',
@@ -117,6 +119,7 @@ class Styles {
     // Styles based on each other are not allowed in Word: the chain ends where it repeats.
     while (style && style.type === type && !seen.has(style)) {
       seen.add(style);
+      if (seen.size > MAX_STYLE_CHAIN) throw new ZipRefusal('the styles part has too long a chain of styles');
       for (const [name, value] of Object.entries(style.format)) {
         if (format[name] === undefined) format[name] = value;
       }

@@ -137,6 +137,18 @@ describe('DOCX text hidden by a style', () => {
     expect(await textOfDocx(docxWithStyles(body, styles))).toBe(`Testo\n\n${MARKER}`);
   });
 
+  it('refuses a chain of styles longer than any real document has', async () => {
+    const chain = (length: number) =>
+      style('character', 'S0', HIDDEN) +
+      Array.from({ length: length - 1 }, (_, i) =>
+        style('character', `S${i + 1}`, '', `S${i}`),
+      ).join('');
+    const last = (length: number) =>
+      textOfDocx(docxWithStyles(paragraph('', rStyle(`S${length - 1}`)), chain(length)));
+    expect(await last(100)).toBe(MARKER);
+    await expect(last(101)).rejects.toThrow(/styles/);
+  });
+
   it('leaves out text that a table style hides in the whole table', async () => {
     const whole = `<w:tblStylePr w:type="wholeTable">${HIDDEN}</w:tblStylePr>`;
     const styles = style('table', 'T', whole) + style('table', 'Kid', '', 'T');
