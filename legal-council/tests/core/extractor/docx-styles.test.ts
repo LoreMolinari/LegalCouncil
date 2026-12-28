@@ -158,13 +158,22 @@ describe('DOCX text hidden by a style', () => {
     );
   });
 
-  it('leaves out text that a table style hides in the whole table', async () => {
-    const whole = `<w:tblStylePr w:type="wholeTable">${HIDDEN}</w:tblStylePr>`;
-    const styles = style('table', 'T', whole) + style('table', 'Kid', '', 'T');
+  it.each([
+    ['the style hides and wholeTable shows', HIDDEN, SHOWN, MARKER, undefined],
+    ['only wholeTable hides', '', HIDDEN, 'Testo', true],
+  ])('does not trust wholeTable, which Word ignores: %s', async (_name, own, whole, text, flag) => {
+    const styles = style(
+      'table',
+      'T',
+      `${own}<w:tblStylePr w:type="wholeTable">${whole}</w:tblStylePr>`,
+    );
     const body =
-      '<w:tbl><w:tblPr><w:tblStyle w:val="Kid"/></w:tblPr><w:tr><w:tc>' +
+      '<w:tbl><w:tblPr><w:tblStyle w:val="T"/></w:tblPr><w:tr><w:tc>' +
       `${paragraph('', '')}</w:tc></w:tr></w:tbl>`;
-    expect(await textOfDocx(docxWithStyles(body, styles))).toBe(MARKER);
+    expect(await parseDocx(docxWithStyles(body, styles))).toMatchObject({
+      text,
+      ...(flag && { possiblyInvisible: true }),
+    });
   });
 });
 

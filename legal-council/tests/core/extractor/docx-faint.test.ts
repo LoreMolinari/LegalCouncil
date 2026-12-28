@@ -14,6 +14,9 @@ const run = (rPr: string, text = 'Testo') => `<w:r><w:rPr>${rPr}</w:rPr><w:t>${t
 const p = (content: string, pPr = '') => `<w:p><w:pPr>${pPr}</w:pPr>${content}</w:p>`;
 const table = (content: string, tcPr = '', tblPr = '') =>
   `<w:tbl><w:tblPr>${tblPr}</w:tblPr><w:tr><w:tc><w:tcPr>${tcPr}</w:tcPr>${content}</w:tc></w:tr></w:tbl>`;
+/** Shows every run but the one with "Testo", so that only that one is judged. */
+const onlyTesto = (body: string) =>
+  body.replace(/<w:rPr><\/w:rPr><w:t>(?!Testo)/g, '<w:rPr><w:vanish w:val="0"/></w:rPr><w:t>');
 const color = (value: string) => `<w:color w:val="${value}"/>`;
 const fill = (value: string) => `<w:shd w:val="clear" w:color="auto" w:fill="${value}"/>`;
 
@@ -176,6 +179,76 @@ describe('DOCX text that may be invisible', () => {
       const styles = style('table', 'Grid', part(type, white + dark));
       expect(await isFlagged(grid(row, column, cell), styles)).toBe(expected);
       expect(await isFlagged(grid(row, column, cell, inContent), styles)).toBe(expected);
+    });
+
+    const tr = (cells: string, trPr = '') => `<w:tr><w:trPr>${trPr}</w:trPr>${cells}</w:tr>`;
+    const tc = (text: string, tcPr = '') =>
+      `<w:tc><w:tcPr>${tcPr}</w:tcPr>${p(run('', text))}</w:tc>`;
+    const row = tr(tc('Altro') + tc('Altro') + tc('Altro'));
+    const header = '<w:tblHeader/>';
+    it.each([
+      [
+        'a second repeating header row',
+        'firstRow',
+        tr(tc('A'), header) + tr(tc('Testo'), header) + row,
+        '',
+        true,
+      ],
+      [
+        'a row below the header rows',
+        'firstRow',
+        tr(tc('A'), header) + tr(tc('Testo')) + row,
+        '',
+        false,
+      ],
+      [
+        'a header mark further down',
+        'firstRow',
+        row + row + tr(tc('Testo'), header) + row,
+        '',
+        false,
+      ],
+      [
+        'a cell merged up to the end',
+        'lastCol',
+        row + tr(tc('A') + tc('Testo', '<w:hMerge w:val="restart"/>') + tc('', '<w:hMerge/>')),
+        '',
+        true,
+      ],
+      [
+        'a cell before a deleted one',
+        'lastCol',
+        row + tr(tc('A') + tc('Testo') + tc('B', '<w:cellDel/>')),
+        '',
+        true,
+      ],
+      [
+        'a cell merged into the last row',
+        'lastRow',
+        tr(tc('Testo', '<w:vMerge w:val="restart"/>')) + tr(tc('', '<w:vMerge/>')),
+        '',
+        true,
+      ],
+      [
+        'the last cell of a right-to-left table',
+        'firstCol',
+        row + tr(tc('A') + tc('B') + tc('Testo')),
+        '<w:bidiVisual/>',
+        true,
+      ],
+      [
+        'the middle of a right-to-left table',
+        'firstCol',
+        row + tr(tc('A') + tc('Testo') + tc('B')),
+        '<w:bidiVisual/>',
+        false,
+      ],
+    ])('judges text in %s (%s)', async (_name, type, rows, tblPr, expected) => {
+      const styles = style('table', 'Grid', part(type, '<w:rPr><w:vanish/></w:rPr>'));
+      const body = `<w:tbl><w:tblPr><w:tblStyle w:val="Grid"/>${tblPr}</w:tblPr>${rows}</w:tbl>`;
+      const result = await parseDocx(docxWithStyles(onlyTesto(body), styles));
+      expect(result).toMatchObject({ kind: 'text', text: expect.stringContaining('Testo') });
+      expect('possiblyInvisible' in result).toBe(expected);
     });
 
     it('takes the first row that is not deleted as the header', async () => {

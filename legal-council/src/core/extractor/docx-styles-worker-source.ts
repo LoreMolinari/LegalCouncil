@@ -11,7 +11,8 @@
  * - Word ignores the content of the styles named in EMPTY_STYLES.
  *
  * The styles also give the colour, size and shading of text (see docx-appearance-worker-source.ts).
- * What a table style sets for the whole table wins over its own formatting. What it sets for some
+ * Word ignores a wholeTable part ([MS-OI29500] 2.1.557), but other programs may apply it, so it is
+ * treated as one more part that may cover any cell. What a table style sets for some
  * cells only (PARTIAL_PARTS), such as a header row, is listed on its own. Which cells get it is not
  * certain (see docx-tables-worker-source.ts), so text it may hide is kept and flagged.
  *
@@ -24,7 +25,7 @@ const MAX_STYLE_CHAIN = 100;
 const MAX_STYLES = 4079;
 const PARTIAL_PARTS = [
   'firstRow', 'lastRow', 'firstCol', 'lastCol', 'band1Vert', 'band2Vert', 'band1Horz', 'band2Horz',
-  'neCell', 'nwCell', 'seCell', 'swCell',
+  'neCell', 'nwCell', 'seCell', 'swCell', 'wholeTable',
 ];
 const EMPTY_STYLES = new Set(['NoList', 'DefaultParagraphFont', 'TableNormal']);
 
@@ -54,14 +55,14 @@ function styleFormat(node) {
   for (const part of node.$$ || []) {
     if (wordName(part) !== 'tblStylePr') continue;
     const type = wordAttribute(part, 'type');
-    if (type !== 'wholeTable' && !PARTIAL_PARTS.includes(type)) continue;
+    if (!PARTIAL_PARTS.includes(type)) continue;
     const own = { ...runFormat(wordChild(part, 'rPr')), tableShade: shadeOf(part, 'tcPr') };
     for (const [name, value] of Object.entries(own)) format[type + '.' + name] = value;
   }
   return format;
 }
 
-// The format of a table style: the whole table, and in parts what it sets for some cells.
+// The format of a table style, and in parts what it sets for some cells.
 function tableFormat(format) {
   const partFormat = (type) => {
     const own = {};
@@ -74,7 +75,7 @@ function tableFormat(format) {
   const parts = PARTIAL_PARTS.map((type) => ({ type, ...partFormat(type) })).filter(
     (part) => Object.keys(part).length > 1,
   );
-  return { ...format, ...partFormat('wholeTable'), parts };
+  return { ...format, parts };
 }
 
 function readStyle(node) {
