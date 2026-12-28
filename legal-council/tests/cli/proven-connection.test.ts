@@ -9,7 +9,7 @@ import {
   type IncomingMessage,
   type ServerResponse,
 } from 'node:http';
-import { createServer as createTcpServer, type Server, type Socket } from 'node:net';
+import { createServer as createTcpServer, Socket, type Server } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { healthProof } from '../../src/api/auth.js';
 import {
@@ -23,6 +23,7 @@ const servers: Server[] = [];
 
 afterEach(async () => {
   vi.useRealTimers();
+  vi.restoreAllMocks();
   for (const server of servers.splice(0)) {
     (server as Server & { closeAllConnections?: () => void }).closeAllConnections?.();
     await new Promise<void>((resolve) => server.close(() => resolve()));
@@ -168,12 +169,24 @@ describe('proveServer', () => {
   }, 15_000);
 
   it('reports a reset right after connecting as unreachable, without an uncaught error', async () => {
-    const server = createTcpServer((socket) => socket.resetAndDestroy());
-    servers.push(server);
-    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-    const port = (server.address() as AddressInfo).port;
-    for (let i = 0; i < 50; i++)
-      await expect(proveServer(`http://127.0.0.1:${port}`, TOKEN)).rejects.toThrow(/Cannot reach/);
+    const fake = await fakeServer((_req, res) => ok(res));
+    const uncaught = vi.fn();
+    const emit = Socket.prototype.emit as (this: Socket, ...args: unknown[]) => boolean;
+    // Reset the client's socket before the code that awaits the connection can run.
+    vi.spyOn(Socket.prototype, 'emit').mockImplementation(function (
+      this: Socket,
+      event: string,
+      ...args: unknown[]
+    ) {
+      const result = emit.call(this, event, ...args);
+      if (event === 'connect') {
+        if (this.listenerCount('error') === 0) this.once('error', uncaught);
+        this.destroy(new Error('read ECONNRESET'));
+      }
+      return result;
+    });
+    await expect(proveServer(fake.baseUrl, TOKEN)).rejects.toThrow(/Cannot reach/);
+    expect(uncaught).not.toHaveBeenCalled();
   });
 
   it('reports a reset during the health check as unreachable, not unverified', async () => {

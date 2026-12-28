@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs/promises';
 import { documentsDir } from '../../src/db/paths.js';
 import { closeDb, documentCount, getDocumentById, openTestDb } from '../../src/db/index.js';
 import { createCaseRecord } from '../../src/services/cases.js';
+import { TextParser } from '../../src/core/extractor/index.js';
 import {
   readDocumentLocally,
   uploadDocument,
@@ -34,6 +35,29 @@ beforeAll(() => {
 afterAll(async () => {
   closeDb();
   await fs.rm(`${documentsDir()}/upload-race-case`, { recursive: true, force: true });
+});
+
+describe('unreadable uploads', () => {
+  it('redacts a key that the parser message quotes', async () => {
+    createCaseRecord(db, {
+      id: 'upload-redact-case',
+      procedure_type: 'civil',
+      role: 'attore',
+      proceeding_start_date: '2024-01-15',
+    });
+    vi.spyOn(TextParser.prototype, 'parseBytes').mockRejectedValue(
+      new Error('bad text sk-proj-SecretTail12345'),
+    );
+    const failure = await uploadDocumentWithText(db, 'upload-redact-case', {
+      filename: 'a.txt',
+      data: Buffer.from('text'),
+      side: 'attore',
+      classification: 'claim',
+    }).catch((err: unknown) => String(err));
+    vi.restoreAllMocks();
+    expect(failure).toContain('could not be read: bad text [redacted]');
+    expect(failure).not.toContain('SecretTail');
+  });
 });
 
 describe('concurrent document uploads', () => {

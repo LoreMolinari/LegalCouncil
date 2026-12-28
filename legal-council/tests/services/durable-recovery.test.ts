@@ -7,6 +7,7 @@ import { applyMigrations } from '../../src/db/migrations.js';
 import { applyDurableSchema } from '../../src/db/durable-schema.js';
 import { eraseCase } from '../../src/db/case-erasure.js';
 import { hasRunningRun } from '../../src/db/runs.js';
+import { reopenCaseDossier } from '../../src/services/dossier.js';
 import {
   markDurableOrphaned,
   observeDurableRecovery,
@@ -244,9 +245,12 @@ describe('durable-aware recovery', () => {
     setup(db);
     start(db);
     expect(hasRunningRun(db, 'case')).toBe(true);
+    db.exec("INSERT INTO dossier (id, case_id, finalized) VALUES ('d', 'case', 1)");
+    expect(() => reopenCaseDossier(db, 'case')).toThrow(/is running/);
     dead();
     expect(recover(db)).toBe(1);
     expect(hasRunningRun(db, 'case')).toBe(false);
+    expect(reopenCaseDossier(db, 'case').finalized).toBe(false);
   });
 
   it('still refuses a running child whose root has no durable record', () => {

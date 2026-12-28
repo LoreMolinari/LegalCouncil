@@ -161,6 +161,18 @@ describe('Key handling', () => {
     expect((failure as ServiceError).cause).toBeInstanceOf(KeychainError);
   });
 
+  it('redacts a key that a keychain error quotes', async () => {
+    setKeyStore({
+      ...lockedStore,
+      get: async () => {
+        throw new KeychainError('openai', 'rejected sk-proj-SecretTail12345');
+      },
+    });
+    const failure = await hasStoredKey('openai').catch((err: unknown) => String(err));
+    expect(failure).toContain('rejected [redacted]');
+    expect(failure).not.toContain('SecretTail');
+  });
+
   it('refuses to record a key the keychain could not store, and keeps the cause', async () => {
     setKeyStore(lockedStore);
     const failure = await storeProviderKey(db, 'anthropic', 'sk-ant-locked').catch(
