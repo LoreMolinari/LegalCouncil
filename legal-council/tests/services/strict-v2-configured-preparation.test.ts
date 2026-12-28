@@ -541,7 +541,7 @@ describe('strict configured launch preparation', () => {
     vi.stubEnv('OPENAI_API_KEY', '   ');
     const run = pending();
     await expect(prepareStrictV2ConfiguredLaunch(db, run.id, registry, window)).rejects.toThrow(
-      /credential/,
+      /OPENAI_API_KEY is not usable/,
     );
     expect(getRunById(db, run.id)?.status).toBe('pending');
   });
