@@ -200,7 +200,7 @@ export function launchDestinationFor(config: {
 }
 
 /** The destination a launch started now would use. */
-function currentLaunchDestination(db: Database.Database): LaunchDestination {
+export function currentLaunchDestination(db: Database.Database): LaunchDestination {
   const settings = readConfig(db);
   return launchDestinationFor({
     default_provider: settings.default_provider.value,

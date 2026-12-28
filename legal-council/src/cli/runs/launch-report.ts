@@ -1,7 +1,14 @@
 /** Output of `runs launch`: the confirmation block, the streamed events and the final report. */
 
 import type Database from 'better-sqlite3';
-import { startLaunch } from '../../services/run-launch.js';
+import {
+  assertLaunchDestination,
+  currentLaunchDestination,
+  startLaunch,
+  type LaunchDestination,
+} from '../../services/run-launch.js';
+import { ServiceError } from '../../services/errors.js';
+import { capConfirmed, destinationLines } from '../launch-confirm.js';
 import * as runReads from '../../services/run-reads.js';
 import { LaunchRegistry } from '../../services/launch-registry.js';
 import { readConfig } from '../../services/settings.js';
@@ -57,13 +64,46 @@ function costForwarder(mode: OutputMode): (event: CostEvent) => void {
     );
 }
 
-/** The cost block and warning shown before a launch that is not pre-confirmed with `--yes`. */
-function confirmationLines(run: { cost_estimate_usd: number }, cap: number): string[] {
+/** The cost block, destination and warning shown before a launch not pre-confirmed with `--yes`. */
+function confirmationLines(
+  run: { cost_estimate_usd: number },
+  cap: number,
+  destination: LaunchDestination,
+): string[] {
   return [
     formatCostEstimate(run.cost_estimate_usd, cap, []),
+    ...destinationLines(destination),
     `\nWARNING: Estimated cost ${formatCurrency(run.cost_estimate_usd)}. Hard cap: ${formatCurrency(cap)}.`,
-    'Press Ctrl+C to stop.',
+    'Once launched, press Ctrl+C to stop.',
   ];
+}
+
+/**
+ * Show the cost, cap and destination, then ask for the cap. Without a person at a terminal, show
+ * them and refuse. Returns the destination confirmed, or null when the user cancelled.
+ */
+async function confirmLaunch(
+  db: Database.Database,
+  mode: OutputMode,
+  run: { cost_estimate_usd: number },
+  cap: number,
+): Promise<LaunchDestination | null> {
+  const provider = readConfig(db).default_provider.value;
+  if (needsDisclaimerShow(provider)) {
+    showDisclaimer(provider);
+    markDisclaimerShown(provider);
+  }
+  const destination = currentLaunchDestination(db);
+  printLines(mode, confirmationLines(run, cap, destination));
+  const interactive = mode === 'human' && process.stdin.isTTY && process.stdout.isTTY;
+  if (!interactive) {
+    throw new ServiceError(
+      'consent_required',
+      'runs launch needs a terminal to confirm the cost and destination. Review them above, then launch with --yes.',
+    );
+  }
+  printLines(mode, ['', `To confirm, type the exact cap: ${cap}`]);
+  return (await capConfirmed(mode, cap)) ? destination : null;
 }
 
 /** The report line for one outcome. The ruling is model output, so it is escaped before the cut. */
@@ -117,12 +157,14 @@ export async function launchRun(
   const cap = options.cap !== undefined ? parseUsdFlag('--cap', options.cap) : run.cost_cap_usd;
 
   if (!options.yes) {
-    const provider = readConfig(db).default_provider.value;
-    if (needsDisclaimerShow(provider)) {
-      showDisclaimer(provider);
-      markDisclaimerShown(provider);
+    const confirmed = await confirmLaunch(db, mode, run, cap);
+    if (confirmed === null) {
+      process.exitCode = 1;
+      return;
     }
-    printLines(mode, confirmationLines(run, cap));
+    // Settings can change while the prompt waits. Check in the same tick as the launch, which
+    // reads them again before its first await.
+    assertLaunchDestination(db, confirmed);
   }
 
   emitEvent(mode, 'run_started', {

@@ -35,7 +35,7 @@ node dist/cli/index.js runs export "$run_id" md --output report.md
 node dist/cli/index.js insights show "$case_id" --regenerate
 ```
 
-`--yes` skips the confirmation prompt. Omit it for paid runs unless you have reviewed the destination, estimate, and cap. Unset `LC_CONFIG_DEFAULT_PROVIDER` when you finish the offline example.
+Without `--yes`, `runs launch` shows the estimate, the cap, and the destination (provider, model, and endpoint), then asks you to type the cap. A different answer cancels the launch. If the provider, model, or endpoint in the settings changes while the prompt waits, the launch is refused. Without a terminal, for example in a script, the command shows the same details and refuses to launch. `--yes` skips the prompt. Omit it for paid runs unless you have reviewed the destination, estimate, and cap. Unset `LC_CONFIG_DEFAULT_PROVIDER` when you finish the offline example.
 
 Run exports support `json`, `ndjson`, `md`, `txt`, and `pdf`. Pass `--language en` for an English PDF. Use `runs compare` with two run IDs to compare results. Legal Council does not resume interrupted runs. Start a new run instead.
 
@@ -95,7 +95,7 @@ To delete a case, rename it, or reopen a dossier, use the web interface or the [
 
 - `--json` prints one JSON document, on commands that support it.
 - `--ndjson` prints one JSON event per line. Use it to read progress from another program.
-- `--yes` skips confirmation prompts.
+- `--yes` skips confirmation prompts. `runs launch` needs it when no terminal can answer the prompt.
 
 A command exits with `0` on success and `1` on an error, including a run that ends with an error. `room` exits with `130` when you detach with Ctrl+C.
 
