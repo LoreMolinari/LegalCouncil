@@ -1,0 +1,111 @@
+// Which part of a DOCX archive is read as the document: the one the package relationships name.
+
+import { describe, expect, it } from 'vitest';
+import { zipSync } from 'fflate';
+import { DocxParser } from '../../../src/core/extractor/docx.js';
+import type { DocumentSource } from '../../../src/types/extractor.js';
+
+const SOURCE: DocumentSource = {
+  filePath: 'package.docx',
+  format: 'docx',
+  sizeBytes: 1,
+  side: 'attore',
+  classification: 'claim',
+};
+
+const MAIN_DOCUMENT =
+  'http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument';
+const CORE_PROPERTIES =
+  'http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties';
+
+function documentXml(text: string): string {
+  return (
+    '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
+    `<w:p><w:r><w:t>${text}</w:t></w:r></w:p></w:body></w:document>`
+  );
+}
+
+/** Package relationships: one main-document relationship per target, plus core properties. */
+function rels(...targets: string[]): string {
+  const relationships = targets.map(
+    (target, index) =>
+      `<Relationship Id="rId${index + 1}" Type="${MAIN_DOCUMENT}" Target="${target}"/>`,
+  );
+  relationships.push(
+    `<Relationship Id="rId9" Type="${CORE_PROPERTIES}" Target="docProps/core.xml"/>`,
+  );
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+    `${relationships.join('')}</Relationships>`
+  );
+}
+
+function parse(files: Record<string, string>) {
+  const input: Record<string, Uint8Array> = {};
+  for (const [name, text] of Object.entries(files)) input[name] = Buffer.from(text);
+  return new DocxParser().parseBytes(SOURCE, Buffer.from(zipSync(input)));
+}
+
+async function textOf(files: Record<string, string>): Promise<string> {
+  const result = await parse(files);
+  if (result.kind !== 'text') throw new Error(`expected text, got ${result.kind}`);
+  return result.text;
+}
+
+describe('DOCX main document part', () => {
+  it('reads the part _rels/.rels names, not a decoy word/document.xml', async () => {
+    const text = await textOf({
+      '_rels/.rels': rels('word/real.xml'),
+      'word/document.xml': documentXml('Esca'),
+      'word/real.xml': documentXml('Contratto'),
+    });
+    expect(text).toBe('Contratto');
+  });
+
+  it('reads a main part with another name, as some writers produce', async () => {
+    const text = await textOf({
+      '_rels/.rels': rels('word/document2.xml'),
+      'word/document2.xml': documentXml('Atto di citazione'),
+    });
+    expect(text).toBe('Atto di citazione');
+  });
+
+  it.each(['/word/document.xml', './word/document.xml', 'word/../word/./document.xml'])(
+    'normalises the target %s',
+    async (target) => {
+      const text = await textOf({
+        '_rels/.rels': rels(target),
+        'word/document.xml': documentXml('Testo'),
+      });
+      expect(text).toBe('Testo');
+    },
+  );
+
+  it('still reads word/document.xml when the archive has no _rels/.rels', async () => {
+    expect(await textOf({ 'word/document.xml': documentXml('Testo') })).toBe('Testo');
+  });
+
+  it.each([
+    ['points outside the archive', rels('../word/document.xml')],
+    ['points to a missing part', rels('word/missing.xml')],
+    ['points to an external resource', rels('https://example.com/word/document.xml')],
+    ['names two main parts', rels('word/document.xml', 'word/document.xml')],
+    ['names no main part', rels()],
+    ['is not valid XML', '<Relationships'],
+  ])('refuses the file when _rels/.rels %s', async (_case, relationships) => {
+    await expect(
+      parse({ '_rels/.rels': relationships, 'word/document.xml': documentXml('Esca') }),
+    ).rejects.toThrow(/main document/);
+  });
+
+  it('refuses the file when the target matches two parts that differ only in case', async () => {
+    await expect(
+      parse({
+        '_rels/.rels': rels('word/real.xml'),
+        'word/real.xml': documentXml('Uno'),
+        'WORD/REAL.XML': documentXml('Due'),
+      }),
+    ).rejects.toThrow(/more than one word\/real\.xml/);
+  });
+});

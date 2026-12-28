@@ -1,9 +1,10 @@
 /**
  * DOCX text extraction.
  *
- * Strategy: in a separate process, read `word/document.xml` out of the ZIP archive (DOCX is a ZIP)
- * and walk its body in document order: text elements, tabs and breaks, one paragraph per `<w:p>`
- * (see docx-worker-source.ts and docx-zip-worker-source.ts).
+ * Strategy: in a separate process, read the main document part out of the ZIP archive (DOCX is a
+ * ZIP): the part `_rels/.rels` names, or `word/document.xml` when there is none. Then walk its
+ * body in document order: text elements, tabs and breaks, one paragraph per `<w:p>` (see
+ * docx-worker-source.ts and docx-zip-worker-source.ts).
  *
  * Dependencies: node:fs; in the worker, fflate (streaming inflate) and xml2js (XML parser).
  */
@@ -35,8 +36,9 @@ function modulePath(name: string): string {
 }
 
 /**
- * Extract text from a DOCX file's bytes. DOCX is a ZIP archive whose main document body is
- * word/document.xml. A corrupt archive or a missing word/document.xml reads as no text.
+ * Extract text from a DOCX file's bytes. DOCX is a ZIP archive whose main document part is named
+ * in _rels/.rels (usually word/document.xml). A corrupt archive or a missing word/document.xml
+ * reads as no text; a main part that _rels/.rels names but the archive lacks is refused.
  */
 async function extractDocxText(fileData: Buffer, timeoutMs: number): Promise<string> {
   const xml2jsPath = modulePath('xml2js');

@@ -17,6 +17,12 @@ const XML =
   '<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>' +
   '<w:p><w:r><w:t>Testo.</w:t></w:r></w:p></w:body></w:document>';
 
+const RELS =
+  '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+  '<Relationship Id="rId1" Target="word/document.xml" ' +
+  'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"/>' +
+  '</Relationships>';
+
 /** A deflated ZIP whose central directory declares `declared[name]` as that entry's uncompressed size. */
 function zipDeclaring(files: Record<string, string>, declared: Record<string, number>): Buffer {
   const input: Record<string, Uint8Array> = {};
@@ -111,6 +117,44 @@ describe('DOCX zip-bomb guard', () => {
       { 'word/document.xml': 21 * 1024 * 1024 },
     );
     await expect(new DocxParser().parseBytes(SOURCE, data)).rejects.toThrow(/larger than 20 MB/);
+  });
+
+  it('refuses _rels/.rels declaring more than 20 MB uncompressed', async () => {
+    const data = zipDeclaring(
+      { '_rels/.rels': RELS, 'word/document.xml': XML },
+      { '_rels/.rels': 21 * 1024 * 1024 },
+    );
+    await expect(new DocxParser().parseBytes(SOURCE, data)).rejects.toThrow(
+      /_rels\/\.rels is larger than 20 MB/,
+    );
+  });
+
+  it('refuses _rels/.rels inflating past its claimed size', async () => {
+    const bomb = {
+      name: '_rels/.rels',
+      deflated: rawDeflateBomb(64 * 1024 * 1024),
+      claimedSize: 100,
+    };
+    await expect(
+      new DocxParser().parseBytes(SOURCE, zipOf([bomb, documentEntry()])),
+    ).rejects.toThrow(/_rels\/\.rels is larger than it declares/);
+  }, 20_000);
+
+  it('refuses an archive with more than one _rels/.rels', async () => {
+    const relsEntry = {
+      name: '_rels/.rels',
+      deflated: deflateRawSync(RELS),
+      claimedSize: RELS.length,
+    };
+    await expect(
+      new DocxParser().parseBytes(SOURCE, zipOf([relsEntry, relsEntry, documentEntry()])),
+    ).rejects.toThrow(/more than one _rels\/\.rels/);
+  });
+
+  it('reads word/document.xml through _rels/.rels', async () => {
+    const data = zipDeclaring({ '_rels/.rels': RELS, 'word/document.xml': XML }, {});
+    const result = await new DocxParser().parseBytes(SOURCE, data);
+    expect(result.kind === 'text' && result.text).toBe('Testo.');
   });
 
   it('never inflates entries other than word/document.xml', async () => {

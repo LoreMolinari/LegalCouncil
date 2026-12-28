@@ -1,9 +1,10 @@
 import { DOCX_ZIP_READER_SOURCE } from './docx-zip-worker-source.js';
 
 /**
- * The code of the worker thread that reads word/document.xml out of the DOCX archive (see
- * docx-zip-worker-source.ts), parses it with xml2js and walks its body. Unzipping runs here too,
- * so the extraction timeout and memory watchdog cover it.
+ * The code of the worker thread that reads the main document part (the part _rels/.rels names, or
+ * word/document.xml) out of the DOCX archive (see docx-zip-worker-source.ts), parses it with
+ * xml2js and walks its body. Unzipping runs here too, so the extraction timeout and memory watchdog
+ * cover it.
  * xml2js builds the whole tree in memory, so a small archive inflating to millions of empty
  * elements costs seconds of CPU and gigabytes of heap; the worker keeps that off the main thread.
  * workerData: { xml2jsPath, fflatePath, limits, data }. Posts { ok: true, text } (empty text for a
@@ -65,7 +66,7 @@ function bodyParagraphs(body) {
 
 async function extract() {
   const data = workerData.data;
-  const xml = readDocumentXml(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
+  const xml = await readDocumentXml(Buffer.from(data.buffer, data.byteOffset, data.byteLength));
   if (!xml) return '';
   let parsed;
   try {
