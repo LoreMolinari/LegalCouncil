@@ -25,6 +25,8 @@ First public version (planned as 0.1.0).
 - Installing on Linux no longer needs the `libsecret` development package. Storing a key still needs a running Secret Service, such as GNOME Keyring or KWallet.
 - `lc serve` names runs that still hold their budget after their process ended.
 - `lc runs release` frees the budget of such a run after you type its ID, and counts its full cap as spent.
+- The app warns about a LiteLLM address with `localhost` and suggests `127.0.0.1`. The address keeps working.
+- Uploading a Word file warns when some text may be invisible to a reader, because it is tiny or in the colour of its background. The text is kept.
 
 ### Security
 
@@ -35,7 +37,7 @@ First public version (planned as 0.1.0).
 - `lc serve` prints the address it is bound to, so a `localhost` link cannot lead to another program.
 - LiteLLM addresses with a query, a fragment or a backslash are refused, and provider calls do not follow redirects.
 - Markdown exports escape HTML, links and images that come from documents or from the AI.
-- Word files are read from the part that Word itself shows, without directly hidden text.
+- Word files are read from the part that Word itself shows, without text hidden directly or by a style.
 - Files, keys and provider replies are read with a size limit.
 
 ### Known limitations
