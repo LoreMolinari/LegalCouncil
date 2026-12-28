@@ -8,6 +8,6 @@ export function escapeMarkdown(text: string): string {
     text
       .replace(/[\\`<>&[\]]/g, '\\$&')
       // ATX headings, and setext underlines or rules that would turn a line into a heading.
-      .replace(/^( {0,3})(#|[=-](?=[\s=-]*$))/gm, '$1\\$2')
+      .replace(/^( {0,3})(#|[=-](?=[ \t=-]*$))/gm, '$1\\$2')
   );
 }
