@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createApiServer, type ApiServer } from '../../src/api/server.js';
 import { ERASURE_VACUUM_KEY } from '../../src/db/case-erasure-residue.js';
 import { closeDb, openDb } from '../../src/db/index.js';
+import { createRun, updateRun } from '../../src/db/runs.js';
 import { createCaseRecord, deleteCaseRecord } from '../../src/services/cases.js';
 import { uploadDocument } from '../../src/services/document-uploads.js';
 import { ServiceError } from '../../src/services/errors.js';
@@ -81,16 +82,23 @@ function uploadCaseDocument(caseId: string): string {
     role: 'attore',
     proceeding_start_date: '2024-01-15',
   });
-  const document = uploadDocument(db, caseId, {
-    filename: 'atto.txt',
+  return filePathOf(uploadDocument(db, caseId, input('atto.txt')).id);
+}
+
+function input(filename: string) {
+  return {
+    filename,
     data: Buffer.from('Documento di prova.'),
     side: 'attore',
     classification: 'claim',
-  });
+  };
+}
+
+function filePathOf(documentId: string): string {
   return db
     .prepare('SELECT file_path FROM documents WHERE id = ?')
     .pluck()
-    .get(document.id) as string;
+    .get(documentId) as string;
 }
 
 it('keeps a new case’s documents when it reuses an ID during file cleanup', async () => {
@@ -102,6 +110,35 @@ it('keeps a new case’s documents when it reuses an ID during file cleanup', as
 
   expect(existsSync(originalPath)).toBe(false);
   expect(existsSync(replacementPath)).toBe(true);
+});
+
+it('removes the file of a document another process added before the erasing transaction', async () => {
+  const firstPath = uploadCaseDocument('late-document');
+  createRun(db, {
+    id: 'late-document-run',
+    case_id: 'late-document',
+    procedure_id: 'civil_ordinary',
+    procedure_version: '2',
+    n_runs: 1,
+    axes_json: '[]',
+  });
+  updateRun(db, 'late-document-run', { status: 'completed' });
+  let latePath = '';
+  // The launch check runs inside the erasing transaction: commit a document there first.
+  const registry = {
+    has: () => {
+      latePath ||= filePathOf(uploadDocument(db, 'late-document', input('tardivo.txt')).id);
+      return false;
+    },
+  } as unknown as LaunchRegistry;
+  const log = vi.fn();
+
+  await deleteCaseRecord(db, 'late-document', registry, log);
+
+  expect(latePath).not.toBe('');
+  expect(existsSync(firstPath)).toBe(false);
+  expect(existsSync(latePath)).toBe(false);
+  expect(log).not.toHaveBeenCalled();
 });
 
 it('removes managed files even when the residue cleanup marker cannot be read', async () => {

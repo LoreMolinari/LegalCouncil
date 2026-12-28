@@ -46,14 +46,16 @@ const PROTOTYPE_PREFIXES = ['strict_', 'durable_'];
  * running, `isLaunching` reports one of its runs, an attempt is not terminal, or another worker
  * holds (or this process cannot take) a strict claim on one of its roots. Throws
  * `LegacyIsolationError` when the strict schema is unsafe, evidence links the case to runs
- * outside it, or a run of another case has its parent in the case. Owns its transactions, because
- * claims cannot be taken inside one. After an erasure it truncates the -wal file and, once per
+ * outside it, or a run of another case has its parent in the case. `beforeDelete` runs in the
+ * erasing transaction just before the rows go, so it sees what another process committed first.
+ * Owns its transactions, because claims cannot be taken inside one. After an erasure it truncates the -wal file and, once per
  * database, vacuums it (see `clearErasureResidue`).
  */
 export function eraseCase(
   db: Database.Database,
   caseId: string,
   isLaunching: (runIds: readonly string[]) => boolean = () => false,
+  beforeDelete: () => void = () => {},
 ): CaseErasure {
   if (db.inTransaction) throw new Error('Case erasure must own its transaction');
   const roots = db.transaction(() => rootsToClaim(db, caseId)).deferred();
@@ -63,7 +65,7 @@ export function eraseCase(
   let outcome: CaseErasure;
   try {
     outcome = db
-      .transaction(() => eraseInTransaction(db, caseId, new Set(roots), isLaunching))
+      .transaction(() => eraseInTransaction(db, caseId, new Set(roots), isLaunching, beforeDelete))
       .immediate();
   } finally {
     releaseAll(claims);
@@ -115,6 +117,7 @@ function eraseInTransaction(
   caseId: string,
   claimed: ReadonlySet<string>,
   isLaunching: (runIds: readonly string[]) => boolean,
+  beforeDelete: () => void,
 ): CaseErasure {
   if (db.pragma('foreign_keys', { simple: true }) !== 1)
     throw new Error('Case erasure requires foreign_keys ON');
@@ -125,6 +128,7 @@ function eraseInTransaction(
   if (hasLiveRun(db, caseId, runIds, targets) || isLaunching(runIds)) return 'active';
   const roots = strictRootsOf(db, runIds, targets);
   if (!db.memory && roots.some((root) => !claimed.has(root))) return 'active';
+  beforeDelete();
   deleteRows(db, caseId, runIds, targets);
   return 'erased';
 }

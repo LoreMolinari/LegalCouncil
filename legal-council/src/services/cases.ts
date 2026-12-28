@@ -11,7 +11,7 @@ import { createCase, getCaseById, listCases, setCaseName } from '../db/cases.js'
 import { createDossier } from '../db/dossier.js';
 import { listDocuments } from '../db/documents.js';
 import { generateUuid } from '../db/utils.js';
-import type { Case } from '../db/types.js';
+import type { Case, Document } from '../db/types.js';
 import { CASE_ROLES, PROCEDURE_TYPES, type CaseRole, type ProcedureType } from '../types/domain.js';
 import { ServiceError } from './errors.js';
 import type { LaunchRegistry } from './launch-registry.js';
@@ -120,12 +120,20 @@ export async function deleteCaseRecord(
 ): Promise<void> {
   getCaseOrThrow(db, caseId);
 
-  const documents = listDocuments(db, caseId);
   const root = managedRoot();
   const caseDir = resolve(root, caseId);
   assertInside(root, caseDir);
 
-  const outcome = eraseCase(db, caseId, (runIds) => runIds.some((id) => registry.has(id)));
+  // Listed in the erasing transaction, so a document another process added first is removed too.
+  let documents: Document[] = [];
+  const outcome = eraseCase(
+    db,
+    caseId,
+    (runIds) => runIds.some((id) => registry.has(id)),
+    () => {
+      documents = listDocuments(db, caseId);
+    },
+  );
   if (outcome === 'not_found') throw new ServiceError('not_found', `Case not found: ${caseId}`);
   if (outcome === 'active') {
     throw new ServiceError(
