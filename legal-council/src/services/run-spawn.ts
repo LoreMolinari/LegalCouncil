@@ -16,6 +16,7 @@ import { superviseStrictV2ConfiguredLaunch } from './strict-v2-configured-superv
 import { observeStrictV2Progress } from './strict-v2-progress.js';
 import { loadProcedureById } from '../engine/procedure-loader.js';
 import { STRICT_MAX_INPUT_TOKENS } from '../engine/strict-v2-pricing-window.js';
+import { resolveLaunchCap } from './run-setup.js';
 import { assertCapCoversOneCall, strictLaunchWindow } from './run-estimate.js';
 
 /** Progress of a launch, as the CLI and the API see it. */
@@ -157,12 +158,15 @@ export async function startProductionStrictV2ConfiguredLaunch(
   if (readConfig(db).default_provider.value !== provider)
     throw new ServiceError('precondition', 'Provider configuration changed during launch');
   const { validFrom, ...window } = configuredPricingWindow(db, runId);
-  const cap = options.capUsd ?? getRunById(db, runId)?.cost_cap_usd;
-  if (typeof cap === 'number')
+  const run = getRunById(db, runId);
+  // Preparation reports a run that is missing or not pending.
+  if (run?.status === 'pending') {
+    const cap = resolveLaunchCap(runId, run.cost_cap_usd, options.capUsd);
     assertCapCoversOneCall(cap, provider, readConfig(db).default_model.value.trim(), {
       validFrom,
       validThrough: window.validThrough,
     });
+  }
   const prepared = await prepareStrictV2ConfiguredLaunch(
     db,
     runId,

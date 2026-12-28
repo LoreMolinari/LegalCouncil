@@ -10,6 +10,7 @@ import {
 import { ServiceError } from '../../services/errors.js';
 import { capConfirmed, destinationLines } from '../launch-confirm.js';
 import { estimatePendingRun } from '../../services/run-estimate.js';
+import { resolveLaunchCap } from '../../services/run-setup.js';
 import * as runReads from '../../services/run-reads.js';
 import { LaunchRegistry } from '../../services/launch-registry.js';
 import { readConfig } from '../../services/settings.js';
@@ -149,6 +150,13 @@ function reportOutcomes(mode: OutputMode, db: Database.Database, runId: string):
   }
 }
 
+/** The cap to confirm and launch with. The launch itself refuses a run that is not pending. */
+function launchCap(run: RunView, options: RunLaunchOptions): number {
+  const requested = options.cap !== undefined ? parseUsdFlag('--cap', options.cap) : undefined;
+  if (run.status !== 'pending') return requested ?? run.cost_cap_usd;
+  return resolveLaunchCap(run.id, run.cost_cap_usd, requested);
+}
+
 /** The launch flow of `runs launch`: confirmation, streamed events, outcomes and the closing line. */
 export async function launchRun(
   db: Database.Database,
@@ -159,7 +167,7 @@ export async function launchRun(
   // One registry per invocation: this process is the only launch owner the command knows about.
   const registry = new LaunchRegistry();
   const run = runReads.getRunView(db, runId, registry);
-  const cap = options.cap !== undefined ? parseUsdFlag('--cap', options.cap) : run.cost_cap_usd;
+  const cap = launchCap(run, options);
 
   if (!options.yes) {
     const confirmed = await confirmLaunch(db, mode, run, cap);

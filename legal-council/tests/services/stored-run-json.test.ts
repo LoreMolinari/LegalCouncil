@@ -89,6 +89,94 @@ describe('a corrupt stored JSON column', () => {
   });
 });
 
+async function refusal(runId: string, capUsd?: number): Promise<unknown[]> {
+  const errors: unknown[] = [];
+  try {
+    estimatePendingRun(db, runId, capUsd);
+  } catch (error) {
+    errors.push(error);
+  }
+  await validateLaunch(db, runId, { registry, provider: model, capUsd }, () => {}).catch(
+    (error: unknown) => errors.push(error),
+  );
+  expect(getRunById(db, runId)?.status).toBe('pending');
+  return errors;
+}
+
+describe('stored setup values that parse but cannot launch', () => {
+  it.each(['null', '{}', '42', '"judge"', '[null]', '[{"kind":"judge"}]'])(
+    'reports the stored axes %s as damaged data naming the run',
+    async (axes) => {
+      const runId = pendingRun();
+      db.prepare('UPDATE runs SET axes_json = ? WHERE id = ?').run(axes, runId);
+      const damaged = expect.objectContaining({
+        code: 'precondition',
+        message: expect.stringMatching(new RegExp(`stored axes of run ${runId} .*damaged`)),
+      });
+      expect(await refusal(runId)).toEqual([damaged, damaged]);
+    },
+  );
+
+  it('keeps the validation error for axes a caller supplies', () => {
+    const setup = { procedureId: 'civil_ordinary', nRuns: 1, axes: {} as never };
+    expect(() => coordinator.estimateRun(db, CASE, setup)).toThrow(
+      expect.objectContaining({ code: 'validation', message: 'axes must be an array' }),
+    );
+  });
+
+  it.each([
+    ['{}', 'fidelity, medium, judge_role, evidence_contest, length'],
+    ['{"fidelity":"full","medium":"both"}', 'judge_role, evidence_contest, length'],
+  ])('refuses the incomplete stored profile %s', async (profile, missing) => {
+    const runId = pendingRun();
+    db.prepare('UPDATE runs SET profile_json = ? WHERE id = ?').run(profile, runId);
+    const incomplete = expect.objectContaining({
+      code: 'precondition',
+      message: expect.stringMatching(
+        new RegExp(`profile of run ${runId} is incomplete.*${missing}.*Create the run again`),
+      ),
+    });
+    expect(await refusal(runId)).toEqual([incomplete, incomplete]);
+  });
+});
+
+describe('a stored cost cap that is out of range', () => {
+  const store = (cap: number) => {
+    const runId = pendingRun();
+    db.prepare('UPDATE runs SET cost_cap_usd = ? WHERE id = ?').run(cap, runId);
+    return runId;
+  };
+
+  it.each([0, -1, 10_000.01])('says the stored cap %d is invalid', async (cap) => {
+    const runId = store(cap);
+    const invalid = expect.objectContaining({
+      code: 'precondition',
+      message: expect.stringMatching(new RegExp(`stored cost cap of run ${runId} .*not valid`)),
+    });
+    expect(await refusal(runId)).toEqual([invalid, invalid]);
+  });
+
+  it.each([0, -1, 10_000.01])('accepts a valid cap that replaces the stored %d', async (cap) => {
+    expect(await refusal(store(cap), 5)).toEqual([]);
+  });
+
+  it('refuses an invalid replacement as a request error', async () => {
+    const invalid = expect.objectContaining({
+      code: 'validation',
+      message: expect.stringContaining('cost_cap_usd must be a positive number up to 10000'),
+    });
+    expect(await refusal(store(0), -5)).toEqual([invalid, invalid]);
+  });
+
+  it('refuses a stored cap that is not a finite number even with a replacement', async () => {
+    const invalid = expect.objectContaining({
+      code: 'precondition',
+      message: expect.stringMatching(/not a finite number.*Create the run again/),
+    });
+    expect(await refusal(store(Infinity), 5)).toEqual([invalid, invalid]);
+  });
+});
+
 it.each([null, [], 42, 'full'])('refuses the profile %j of a caller', (profile) => {
   expect(() => parseProfile(profile as never)).toThrow('profile must be an object');
 });

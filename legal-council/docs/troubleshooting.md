@@ -48,7 +48,9 @@ In messages, `lc` means `node dist/cli/index.js`, run from `legal-council/`.
 | `only pending runs can be launched` | A run starts once. Create a new run |
 | A run ended with an error or was interrupted | Read what it recorded in Results, then create a new run. Runs cannot be resumed |
 | A run stays `running` after a crash, or a case cannot be deleted | See [Simulations that keep their reservation](#simulations-that-keep-their-reservation) |
-| `The stored ... of run ... is not valid JSON` | A saved run setting or result in the database no longer reads as the app wrote it, usually after a disk fault or a manual edit. The app refuses that run rather than guess. Restore the database from a backup. Other runs are not affected |
+| `The stored ... of run ... is not ...` with `The database may be damaged` | A saved run setting or result in the database no longer reads as the app wrote it, usually after a disk fault or a manual edit. The app refuses that run rather than guess. Restore the database from a backup. Other runs are not affected |
+| `The stored profile of run ... is incomplete` | The run was saved without all its options. Create the run again |
+| `The stored cost cap of run ... is not valid` | Launch with a new cap, `runs launch <run> --cap <usd>`, or create the run again |
 
 ## Simulations that keep their reservation
 

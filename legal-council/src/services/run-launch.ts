@@ -16,8 +16,8 @@ import { parseGlobalBudget } from '../types/global-budget.js';
 import { isLaunchProvider } from './credentials.js';
 import { readConfig } from './settings.js';
 import { ServiceError } from './errors.js';
-import { parseStoredProfile, parseStoredRunJson } from './stored-json.js';
-import { MAX_COST_CAP_USD, findProcedure, parseProfile, validateAxes } from './run-setup.js';
+import { parseStoredAxes, parseStoredProfile } from './stored-json.js';
+import { findProcedure, resolveLaunchCap } from './run-setup.js';
 import { requireFinalizedDossier } from './run-estimate.js';
 import {
   DIRECT_ENDPOINTS,
@@ -84,18 +84,10 @@ export async function validateLaunch(
   const dossier = requireFinalizedDossier(db, run.case_id);
   const procedure = findProcedure(run.procedure_id);
   const stored = getStoredSetup(db, runId);
-  const cap = options.capUsd ?? stored.cost_cap_usd;
-  if (!(cap > 0) || cap > MAX_COST_CAP_USD) {
-    throw new ServiceError(
-      'validation',
-      `The run has no valid cost cap (positive, up to ${MAX_COST_CAP_USD})`,
-    );
-  }
+  const cap = resolveLaunchCap(runId, stored.cost_cap_usd, options.capUsd);
   const provider = options.provider ?? modelFromSettings(settingsReading ?? readConfig(db));
-  const profile = parseStoredProfile(runId, stored.profile_json) as SimulationProfile;
-  parseProfile(profile);
-  const axes = parseStoredRunJson(runId, 'axes', run.axes_json);
-  validateAxes(axes, false);
+  const profile = parseStoredProfile(runId, stored.profile_json);
+  const axes = parseStoredAxes(runId, run.axes_json);
   return {
     registry: options.registry,
     run,

@@ -160,6 +160,40 @@ export function findProcedure(procedureId: string): ProcedureDefinition {
   return procedure;
 }
 
+function isValidCap(capUsd: number): boolean {
+  return Number.isFinite(capUsd) && capUsd > 0 && capUsd <= MAX_COST_CAP_USD;
+}
+
+function assertRequestedCap(capUsd: number): void {
+  if (!isValidCap(capUsd))
+    throw new ServiceError(
+      'validation',
+      `cost_cap_usd must be a positive number up to ${MAX_COST_CAP_USD}`,
+    );
+}
+
+/**
+ * The cap a pending run launches with: the requested one, or the stored one. The launch compares
+ * the stored cap with the row again, which needs a finite number even when it is being replaced.
+ */
+export function resolveLaunchCap(runId: string, storedCapUsd: number, requested?: number): number {
+  if (!Number.isFinite(storedCapUsd))
+    throw new ServiceError(
+      'precondition',
+      `The stored cost cap of run ${runId} is not a finite number. Create the run again.`,
+    );
+  if (requested !== undefined) {
+    assertRequestedCap(requested);
+    return requested;
+  }
+  if (!isValidCap(storedCapUsd))
+    throw new ServiceError(
+      'precondition',
+      `The stored cost cap of run ${runId} (${storedCapUsd} USD) is not valid: it must be positive and at most ${MAX_COST_CAP_USD}. Launch with a new cap (--cap <usd>, or cost_cap_usd in the launch request), or create the run again.`,
+    );
+  return storedCapUsd;
+}
+
 /**
  * The one validator for what a caller asks a run to be: run count, cost cap, axes and profile. Throws a
  * validation error before anything is written. Returns the profile with defaults applied.
@@ -171,15 +205,7 @@ export function validateSetup(setup: RunSetup, stored = false): SimulationProfil
       `n_runs must be an integer between 1 and ${MAX_RUNS_PER_SIMULATION}`,
     );
   }
-  if (
-    setup.capUsd !== undefined &&
-    (!Number.isFinite(setup.capUsd) || setup.capUsd <= 0 || setup.capUsd > MAX_COST_CAP_USD)
-  ) {
-    throw new ServiceError(
-      'validation',
-      `cost_cap_usd must be a positive number up to ${MAX_COST_CAP_USD}`,
-    );
-  }
+  if (setup.capUsd !== undefined) assertRequestedCap(setup.capUsd);
   validateAxes(setup.axes, !stored);
   return parseProfile(setup.profile);
 }

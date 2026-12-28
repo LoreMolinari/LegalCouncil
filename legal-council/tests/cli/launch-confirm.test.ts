@@ -44,6 +44,12 @@ async function newRun(): Promise<string> {
   return createdRunId(created);
 }
 
+function storeCap(runId: string, cap: number): void {
+  const db = new Database(join(home, '.legal-council', 'legal-council.db'));
+  db.prepare('UPDATE runs SET cost_cap_usd = ? WHERE id = ?').run(cap, runId);
+  db.close();
+}
+
 async function runStatus(runId: string): Promise<string> {
   const result = await lc('runs', 'status', runId, '--json');
   return JSON.parse(result.stdout).status;
@@ -96,13 +102,28 @@ describe('runs launch without --yes and without a terminal', () => {
 
   it('uses the --cap value, not a stored cap that is out of range', async () => {
     const runId = await newRun();
-    const db = new Database(join(home, '.legal-council', 'legal-council.db'));
-    db.prepare('UPDATE runs SET cost_cap_usd = 99999999 WHERE id = ?').run(runId);
-    db.close();
+    storeCap(runId, 99999999);
     const result = await runCli(['runs', 'launch', runId, '--cap', '5'], { home });
     expect(stripAnsi(result.stdout)).toContain('Hard cap: $5.00');
     expect(stderrText(result)).toMatch(/needs a terminal/);
   });
+
+  it.each([0, -1, 99999999])(
+    'names the invalid stored cap %d and launches with a valid --cap',
+    async (cap) => {
+      const runId = await newRun();
+      storeCap(runId, cap);
+      for (const yes of [[], ['--yes']]) {
+        const refused = await runCli(['--ndjson', 'runs', 'launch', runId, ...yes], { home });
+        expect(refused.status).toBe(1);
+        expect(stderrText(refused)).toMatch(/stored cost cap of run .* not valid.*--cap/);
+        expect(ndjsonEvents(refused).map((event) => event.type)).not.toContain('run_started');
+      }
+      await lc('runs', 'launch', runId, '--cap', '5');
+      expect(await runStatus(runId)).toBe('completed');
+    },
+    60_000,
+  );
 
   it('emits no run_started event in NDJSON mode', async () => {
     const runId = await newRun();

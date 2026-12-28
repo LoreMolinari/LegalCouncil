@@ -109,7 +109,7 @@ describe('validateLaunch refuses before any write', () => {
     const id = pendingRun();
     await expect(
       validateLaunch(db, id, { registry, provider: fakeModel(), capUsd: -5 }, noLog),
-    ).rejects.toThrow(/no valid cost cap/);
+    ).rejects.toThrow(/cost_cap_usd must be a positive number/);
     expect(getRunById(db, id)?.status).toBe('pending');
     expect(childCount(id)).toBe(0);
   });
@@ -132,8 +132,8 @@ describe('validateLaunch refuses before any write', () => {
       id,
     );
     const refusal = expect.objectContaining({
-      code: 'validation',
-      message: expect.stringMatching(/axes\[1\]/),
+      code: 'precondition',
+      message: expect.stringMatching(/axes\[1\].*may be damaged/),
     });
     expect(() => coordinator.estimatePendingRun(db, id)).toThrow(refusal);
     await expect(

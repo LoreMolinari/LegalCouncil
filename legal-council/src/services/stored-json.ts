@@ -1,5 +1,6 @@
 import type { SimulationProfile } from '../types/engine.js';
 import { ServiceError } from './errors.js';
+import { parseProfile, validateAxes, type Axes } from './run-setup.js';
 
 function damaged(runId: string, column: string, problem: string, cause?: unknown): ServiceError {
   return new ServiceError(
@@ -22,10 +23,33 @@ export function parseStoredRunJson(runId: string, column: string, stored: string
   }
 }
 
-/** Decode the stored profile of a run, which must be an object. Its fields are not checked here. */
-export function parseStoredProfile(runId: string, stored: string): Partial<SimulationProfile> {
-  const profile = parseStoredRunJson(runId, 'profile', stored);
-  if (typeof profile !== 'object' || profile === null || Array.isArray(profile))
+/**
+ * Decode the stored profile of a run, which must be an object with every profile field. The app
+ * always stores complete profiles; only a run from before profiles were stored has `{}`, and no
+ * version could launch it.
+ */
+export function parseStoredProfile(runId: string, stored: string): SimulationProfile {
+  const input = parseStoredRunJson(runId, 'profile', stored);
+  if (typeof input !== 'object' || input === null || Array.isArray(input))
     throw damaged(runId, 'profile', 'a JSON object');
+  const profile = parseProfile(input);
+  const missing = Object.keys(profile).filter((key) => !(key in input));
+  if (missing.length > 0)
+    throw new ServiceError(
+      'precondition',
+      `The stored profile of run ${runId} is incomplete: it has no ${missing.join(', ')}. Create the run again.`,
+    );
   return profile;
+}
+
+/** Decode the stored axes of a run, which must be a list of complete axes. */
+export function parseStoredAxes(runId: string, stored: string): Axes {
+  const axes = parseStoredRunJson(runId, 'axes', stored);
+  try {
+    validateAxes(axes, false);
+  } catch (err) {
+    const detail = err instanceof Error ? ` (${err.message})` : '';
+    throw damaged(runId, 'axes', `a list of complete axes${detail}`, err);
+  }
+  return axes as Axes;
 }
