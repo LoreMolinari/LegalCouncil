@@ -5,7 +5,8 @@
  */
 
 import type Database from 'better-sqlite3';
-import { extname, resolve, sep } from 'node:path';
+import * as fsp from 'node:fs/promises';
+import { extname, sep } from 'node:path';
 import {
   deleteDocument,
   getDocumentById,
@@ -25,7 +26,7 @@ import { SIDES_BY_PROCEDURE } from '../core/extractor/classification.js';
 import type { DocumentFormat, DocumentSource } from '../types/extractor.js';
 import { ServiceError } from './errors.js';
 import { getCaseOrThrow } from './cases.js';
-import { assertInside, managedRoot, removeManagedFile } from './managed-files.js';
+import { removableManagedPath } from './managed-files.js';
 
 /**
  * Validate a document's side and classification against the shared vocabulary and, when the
@@ -133,24 +134,30 @@ export function assertNotFinalized(db: Database.Database, caseId: string): void 
   }
 }
 
+/** The document a delete may remove, or the error that refuses it. */
+function deletableDocument(db: Database.Database, caseId: string, documentId: string): Document {
+  getCaseOrThrow(db, caseId);
+  assertNotFinalized(db, caseId);
+  const doc = getDocumentById(db, documentId);
+  if (!doc || doc.case_id !== caseId)
+    throw new ServiceError('not_found', `Document not found: ${documentId}`);
+  return doc;
+}
+
+/** Delete a document. Its managed path is checked before the row goes, then the file is removed. */
 export async function deleteDocumentRecord(
   db: Database.Database,
   caseId: string,
   documentId: string,
 ): Promise<void> {
-  const filePath = db
-    .transaction(() => {
-      getCaseOrThrow(db, caseId);
-      assertNotFinalized(db, caseId);
-      const doc = getDocumentById(db, documentId);
-      if (!doc || doc.case_id !== caseId)
-        throw new ServiceError('not_found', `Document not found: ${documentId}`);
-      assertInside(managedRoot(), resolve(doc.file_path));
-      deleteDocument(db, documentId);
-      return doc.file_path;
-    })
-    .immediate();
-  await removeManagedFile(filePath);
+  const filePath = deletableDocument(db, caseId, documentId).file_path;
+  const target = await removableManagedPath(filePath);
+  db.transaction(() => {
+    if (deletableDocument(db, caseId, documentId).file_path !== filePath)
+      throw new ServiceError('conflict', 'The document changed while deleting it. Try again.');
+    deleteDocument(db, documentId);
+  }).immediate();
+  if (target) await fsp.rm(target, { force: true });
 }
 
 export function displayName(id: string, filePath: string): string {

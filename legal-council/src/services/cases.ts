@@ -138,9 +138,7 @@ export async function deleteCaseRecord(
   let leftovers = 0;
   for (const doc of documents) {
     try {
-      const path = resolve(doc.file_path);
-      assertInside(root, path);
-      await removeManagedFile(path);
+      await removeManagedFile(doc.file_path);
     } catch {
       leftovers += 1;
     }

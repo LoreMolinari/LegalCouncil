@@ -3,10 +3,11 @@
  * stored path inside it. Shared by the case and document services, so neither imports the other.
  */
 
+import * as fs from 'node:fs';
 import { constants, type BigIntStats } from 'node:fs';
 import * as fsp from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { join, relative, resolve, sep } from 'node:path';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { documentsDir } from '../db/paths.js';
 import { ServiceError } from './errors.js';
 
@@ -25,6 +26,55 @@ export function assertInside(root: string, target: string): void {
   }
 }
 
+function linkError(): ServiceError {
+  return new ServiceError(
+    'validation',
+    'The managed document path must not contain symbolic links',
+  );
+}
+
+/**
+ * Map a stored or planned managed path to its canonical form and refuse one outside the managed
+ * root. Home aliases (for example macOS /var) are resolved; links within the app's data directory
+ * are not, so a linked folder there leaves the path outside the root.
+ */
+function toCanonical(path: string, realHome: string): string {
+  const root = managedRoot();
+  const canonicalRoot = join(realHome, relative(resolve(homedir()), root));
+  const stored = resolve(path);
+  if (path !== stored) {
+    throw new ServiceError(
+      'validation',
+      'The managed document path must be absolute and normalized',
+    );
+  }
+  const target = stored.startsWith(root + sep)
+    ? join(canonicalRoot, relative(root, stored))
+    : stored;
+  assertInside(canonicalRoot, target);
+  return target;
+}
+
+/** The canonical form of a managed path; see `toCanonical`. */
+export async function canonicalManagedPath(path: string): Promise<string> {
+  return toCanonical(path, await fsp.realpath(resolve(homedir())));
+}
+
+/** The synchronous form of `canonicalManagedPath`, for the synchronous upload path. */
+export function canonicalManagedPathSync(path: string): string {
+  return toCanonical(path, fs.realpathSync(resolve(homedir())));
+}
+
+/** Refuses a canonical managed directory reached through a symbolic link. */
+export async function assertUnlinkedDirectory(dir: string): Promise<void> {
+  if ((await fsp.realpath(dir)) !== dir) throw linkError();
+}
+
+/** The synchronous form of `assertUnlinkedDirectory`. */
+export function assertUnlinkedDirectorySync(dir: string): void {
+  if (fs.realpathSync(dir) !== dir) throw linkError();
+}
+
 function assertUnlinkedFile(stat: BigIntStats): void {
   if (!stat.isFile() || stat.nlink !== 1n) {
     throw new ServiceError(
@@ -37,12 +87,7 @@ function assertUnlinkedFile(stat: BigIntStats): void {
 async function inspectManagedFile(target: string): Promise<BigIntStats> {
   const stat = await fsp.lstat(target, { bigint: true });
   assertUnlinkedFile(stat);
-  if ((await fsp.realpath(target)) !== target) {
-    throw new ServiceError(
-      'validation',
-      'The managed document path must not contain symbolic links',
-    );
-  }
+  if ((await fsp.realpath(target)) !== target) throw linkError();
   return stat;
 }
 
@@ -52,21 +97,7 @@ function sameFile(a: BigIntStats, b: BigIntStats): boolean {
 
 /** Read only from the checked descriptor, never by reopening the stored path. */
 export async function readManagedFile(path: string, maxBytes: number): Promise<Buffer> {
-  const root = managedRoot();
-  const home = resolve(homedir());
-  // Resolve home aliases (for example macOS /var), not links within the app's data directory.
-  const canonicalRoot = join(await fsp.realpath(home), relative(home, root));
-  const stored = resolve(path);
-  if (path !== stored) {
-    throw new ServiceError(
-      'validation',
-      'The managed document path must be absolute and normalized',
-    );
-  }
-  const target = stored.startsWith(root + sep)
-    ? join(canonicalRoot, relative(root, stored))
-    : stored;
-  assertInside(canonicalRoot, target);
+  const target = await canonicalManagedPath(path);
 
   const before = await inspectManagedFile(target);
   const file = await fsp.open(
@@ -102,7 +133,23 @@ export async function readManagedFile(path: string, maxBytes: number): Promise<B
   }
 }
 
-/** Remove a managed file. Missing files are not an error. */
+/**
+ * The canonical path of a managed file that may be removed: inside the managed root, in a folder
+ * not reached through a link. Undefined when its folder is gone, so there is nothing to remove.
+ */
+export async function removableManagedPath(path: string): Promise<string | undefined> {
+  const target = await canonicalManagedPath(path);
+  try {
+    await assertUnlinkedDirectory(dirname(target));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
+    throw error;
+  }
+  return target;
+}
+
+/** Remove a managed file after the checks of `removableManagedPath`. Missing files are not an error. */
 export async function removeManagedFile(path: string): Promise<void> {
-  await fsp.rm(path, { force: true });
+  const target = await removableManagedPath(path);
+  if (target) await fsp.rm(target, { force: true });
 }
