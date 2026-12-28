@@ -36,6 +36,7 @@ afterAll(async () => {
   closeDb();
   await fs.rm(`${documentsDir()}/upload-race-case`, { recursive: true, force: true });
   await fs.rm(`${documentsDir()}/upload-redact-case`, { recursive: true, force: true });
+  await fs.rm(`${documentsDir()}/upload-check-case`, { recursive: true, force: true });
 });
 
 describe('unreadable uploads', () => {
@@ -46,9 +47,9 @@ describe('unreadable uploads', () => {
       role: 'attore',
       proceeding_start_date: '2024-01-15',
     });
-    vi.spyOn(TextParser.prototype, 'parseBytes').mockRejectedValue(
-      new Error('bad text sk-proj-SecretTail12345'),
-    );
+    const quoted = new Error('bad text sk-proj-SecretTail12345');
+    vi.spyOn(TextParser.prototype, 'hasText').mockRejectedValue(quoted);
+    vi.spyOn(TextParser.prototype, 'parseBytes').mockRejectedValue(quoted);
     const failure = await uploadDocumentWithText(db, 'upload-redact-case', {
       filename: 'a.txt',
       data: Buffer.from('text'),
@@ -67,6 +68,30 @@ describe('unreadable uploads', () => {
     vi.restoreAllMocks();
     expect(failure).toContain('could not be read: bad text [redacted]');
     expect(failure).not.toContain('SecretTail');
+  });
+});
+
+describe('text uploads', () => {
+  it('check for text without parsing the whole file', async () => {
+    createCaseRecord(db, {
+      id: 'upload-check-case',
+      procedure_type: 'civil',
+      role: 'attore',
+      proceeding_start_date: '2024-01-15',
+    });
+    const parse = vi.spyOn(TextParser.prototype, 'parseBytes');
+    const upload = (filename: string, data: Buffer) =>
+      uploadDocumentWithText(db, 'upload-check-case', {
+        filename,
+        data,
+        side: 'attore',
+        classification: 'claim',
+      });
+    await upload('atto.txt', Buffer.from('Testo.'));
+    await expect(upload('vuoto.txt', Buffer.from(' \n '))).rejects.toThrow('no extractable text');
+    expect(parse).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    expect(documentCount(db, 'upload-check-case')).toBe(1);
   });
 });
 

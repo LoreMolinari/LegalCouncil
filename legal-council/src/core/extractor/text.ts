@@ -8,6 +8,7 @@
 
 import type { DocumentParser, DocumentSource, ParseResult } from '../../types/extractor.js';
 import { createHash } from 'crypto';
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { textResult } from './parse-result.js';
 
 function generateDocumentId(source: DocumentSource): string {
@@ -35,9 +36,28 @@ function decodeText(data: Uint8Array): string {
   }
 }
 
-/** Count lines as a proxy for pages. */
+/** How much of a file the text check decodes before it lets other work run. */
+const CHECK_SLICE_BYTES = 256 * 1024;
+
+/**
+ * True when the bytes decode to anything but white space. Stops at the first slice with text.
+ * Throws when `fatal` and the bytes read so far are not valid in that encoding.
+ */
+async function decodesToText(data: Uint8Array, encoding: string, fatal = false): Promise<boolean> {
+  const decoder = new TextDecoder(encoding, { fatal });
+  for (let at = 0; at < data.length; at += CHECK_SLICE_BYTES) {
+    if (at > 0) await nextTurn();
+    const slice = data.subarray(at, at + CHECK_SLICE_BYTES);
+    if (decoder.decode(slice, { stream: true }).trim() !== '') return true;
+  }
+  return decoder.decode().trim() !== '';
+}
+
+/** Count lines as a proxy for pages. Splitting a large text would build a string for every line. */
 function pageCountOf(text: string): number {
-  return Math.max(1, Math.ceil(text.split('\n').length / 50));
+  let lines = 1;
+  for (let at = text.indexOf('\n'); at !== -1; at = text.indexOf('\n', at + 1)) lines++;
+  return Math.ceil(lines / 50);
 }
 
 export class TextParser implements DocumentParser {
@@ -51,6 +71,20 @@ export class TextParser implements DocumentParser {
   async parseBytes(source: DocumentSource, data: Buffer): Promise<ParseResult> {
     const text = decodeText(data).trim();
     return textResult(source, generateDocumentId(source), text, pageCountOf(text));
+  }
+
+  /**
+   * Whether parseBytes() would find text, for an upload that does not need the text itself.
+   * Text found in valid UTF-8 stays text if a later byte makes the file Windows-1252, because
+   * no byte that starts a visible UTF-8 character is white space there.
+   */
+  async hasText(data: Buffer): Promise<boolean> {
+    if (hasUtf16Bom(data)) return decodesToText(data, data[0] === 0xff ? 'utf-16le' : 'utf-16be');
+    try {
+      return await decodesToText(data, 'utf-8', true);
+    } catch {
+      return decodesToText(data, 'windows-1252');
+    }
   }
 
   /**

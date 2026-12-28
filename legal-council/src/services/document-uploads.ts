@@ -158,7 +158,7 @@ export async function uploadDocumentWithText(
     side: input.side as DocumentSide,
     classification: input.classification as DocumentClassification,
   };
-  await extractText(source, input.data);
+  await checkText(source, input.data);
   // The async path writes without blocking the event loop, with the same mode-0600 discipline.
   const { id, target } = documentTarget(caseId, safeName);
   const file = await canonicalManagedPath(target);
@@ -210,12 +210,23 @@ function matchesFormat(format: DocumentFormat, data: Buffer): boolean {
   return !data.includes(0);
 }
 
-/** Parse a document. A parser message can quote the file, so it is redacted. */
+/** A document the parser cannot read. A parser message can quote the file, so it is redacted. */
+function unreadable(err: unknown): never {
+  const reason = err instanceof Error ? redactSecrets(err.message) : 'unknown error';
+  throw new ServiceError('validation', `The document could not be read: ${reason}`);
+}
+
+/** Refuse a document with no text. A text file is only read up to its first text. */
+async function checkText(source: DocumentSource, data: Buffer): Promise<void> {
+  if (source.format !== 'text') await extractText(source, data);
+  else if (!(await PARSERS.text.hasText(data).catch(unreadable))) {
+    throw new ServiceError('validation', NO_TEXT_MESSAGE);
+  }
+}
+
+/** Parse a document that must have text. */
 async function extractText(source: DocumentSource, data: Buffer): Promise<ExtractedText> {
-  const parsed = await PARSERS[source.format].parseBytes(source, data).catch((err: unknown) => {
-    const reason = err instanceof Error ? redactSecrets(err.message) : 'unknown error';
-    throw new ServiceError('validation', `The document could not be read: ${reason}`);
-  });
+  const parsed = await PARSERS[source.format].parseBytes(source, data).catch(unreadable);
   if (parsed.kind === 'no_text') throw new ServiceError('validation', NO_TEXT_MESSAGE);
   return parsed;
 }
