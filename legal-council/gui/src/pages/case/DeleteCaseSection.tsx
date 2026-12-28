@@ -27,6 +27,7 @@ export default function DeleteCaseSection({
     await remove.run(async () => {
       await api.deleteCase(caseId);
       forgetShared('cases');
+      forgetShared(`documents:${caseId}`);
       toast.success(t('caseDetail.delete.deleted'));
       navigate('/cases');
     });
