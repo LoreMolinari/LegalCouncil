@@ -99,6 +99,22 @@ describe('strict HTTP response headers', () => {
     expect(target.requests()).toBe(1);
   });
 
+  it.each([
+    ['1.79e308', 1e9],
+    ['5000000000', 1e9],
+    ['1e9', 1e9],
+    ['999999999.5', 999999999.5],
+  ])('keeps a huge reported cost %s finite and at most 1e9', async (header, expected) => {
+    const target = await endpoint(
+      `HTTP/1.1 200 OK\r\nx-litellm-response-cost: ${header}\r\nContent-Length: 2\r\nConnection: close\r\n\r\nok`,
+    );
+    const response = await strictHttpRequest({ url: target.url, body: '{}', timeoutMs: 1000 });
+    expect(response).toEqual({ status: 200, body: 'ok', reportedCost: expected });
+    // Two such calls must still add up to a finite spend.
+    expect(Number.isFinite(response.reportedCost! + response.reportedCost!)).toBe(true);
+    await target.closed;
+  });
+
   it('rejects an already-aborted request without opening a connection', async () => {
     const target = await endpoint('');
     const controller = new AbortController();

@@ -24,6 +24,12 @@ function transportFailure(message: string, cost: number | undefined): never {
   throw new ChatCompletionError('strict provider', message, undefined, cost);
 }
 
+/**
+ * The most one reported cost counts for. A larger figure is recorded as this much, never dropped:
+ * it still stops the run at its cap, and sums of recorded costs stay finite.
+ */
+const MAX_REPORTED_COST_USD = 1e9;
+
 function reportedCost(rawHeaders: readonly string[]): number | undefined {
   const values: string[] = [];
   for (let index = 0; index + 1 < rawHeaders.length; index += 2) {
@@ -36,7 +42,7 @@ function reportedCost(rawHeaders: readonly string[]): number | undefined {
   const number = Number(value);
   if (!Number.isFinite(number) || (number === 0 && /[1-9]/.test(value.split(/[eE]/)[0]!)))
     return undefined;
-  return number;
+  return Math.min(number, MAX_REPORTED_COST_USD);
 }
 
 function requestHeaders(options: RequestOptions): http.OutgoingHttpHeaders {
