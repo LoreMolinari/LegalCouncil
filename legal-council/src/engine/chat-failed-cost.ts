@@ -1,16 +1,13 @@
 import { ChatCompletionError } from './chat-stream.js';
-import { MAX_REPORTED_COST_USD } from './reported-cost.js';
+import { parseReportedCost } from './reported-cost.js';
 
 /** Only provider-reported amounts are known; no header does not mean a free call. */
 export class FailedCallCost {
   private total: number | undefined;
 
   observe(headers: Headers): void {
-    const value = headers.get('x-litellm-response-cost');
-    if (value === null || value.trim() === '') return;
-    const amount = Number(value);
-    if (!Number.isFinite(amount) || amount < 0) return;
-    this.total = (this.total ?? 0) + Math.min(amount, MAX_REPORTED_COST_USD);
+    const amount = parseReportedCost(headers.get('x-litellm-response-cost'));
+    if (amount !== undefined) this.total = (this.total ?? 0) + amount;
   }
 
   get known(): number | undefined {

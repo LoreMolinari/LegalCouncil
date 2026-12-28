@@ -20,7 +20,7 @@ import {
   ChatCompletionError,
 } from './chat-stream.js';
 import { FailedCallCost } from './chat-failed-cost.js';
-import { MAX_REPORTED_COST_USD } from './reported-cost.js';
+import { parseReportedCost } from './reported-cost.js';
 import { redactSecrets } from '../core/redact.js';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -341,13 +341,10 @@ export class ChatCompletionClient {
     const normalized = normalizeUsage(usage, content, system, user, this.options);
 
     const cost = calculateCallCost({ modelId: this.options.model, usage: normalized, pricingDate });
-    const header = headers.get('x-litellm-response-cost');
-    const reported = header !== null && header.trim() !== '' ? Number(header) : NaN;
-    const hasReported = Number.isFinite(reported) && reported >= 0;
     return {
       content,
       usage: presentUsage(normalized, usage?.total_tokens),
-      costUsd: hasReported ? Math.min(reported, MAX_REPORTED_COST_USD) : cost.totalCost,
+      costUsd: parseReportedCost(headers.get('x-litellm-response-cost')) ?? cost.totalCost,
     };
   }
 

@@ -214,8 +214,8 @@ describe('ChatCompletionClient result', () => {
     expect(result.costUsd).toBeGreaterThan(0);
   });
 
-  it('counts a huge reported cost as 1e9, so sums over failed attempts stay finite', async () => {
-    const huge = { 'x-litellm-response-cost': '1.79e308' };
+  it.each(['1.79e308', '1e309'])('counts a reported cost of %s as 1e9 per call', async (cost) => {
+    const huge = { 'x-litellm-response-cost': cost };
     const { impl } = sequencedFetch([
       { status: 503, headers: huge },
       { body: COMPLETION, headers: huge },

@@ -1,6 +1,6 @@
 import http from 'node:http';
 import https from 'node:https';
-import { MAX_REPORTED_COST_USD } from './reported-cost.js';
+import { parseReportedCost } from './reported-cost.js';
 import { ChatCompletionError } from './chat-stream.js';
 
 type RequestOptions = {
@@ -37,12 +37,7 @@ function reportedCost(rawHeaders: readonly string[]): number | undefined {
       values.push(rawHeaders[index + 1]!);
   }
   if (values.length !== 1) return undefined;
-  const value = values[0]!.trim();
-  if (!/^(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value)) return undefined;
-  const number = Number(value);
-  if (!Number.isFinite(number) || (number === 0 && /[1-9]/.test(value.split(/[eE]/)[0]!)))
-    return undefined;
-  return Math.min(number, MAX_REPORTED_COST_USD);
+  return parseReportedCost(values[0]);
 }
 
 function requestHeaders(options: RequestOptions): http.OutgoingHttpHeaders {
