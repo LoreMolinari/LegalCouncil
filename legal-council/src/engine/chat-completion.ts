@@ -20,6 +20,7 @@ import {
   ChatCompletionError,
 } from './chat-stream.js';
 import { FailedCallCost } from './chat-failed-cost.js';
+import { MAX_REPORTED_COST_USD } from './reported-cost.js';
 import { redactSecrets } from '../core/redact.js';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -346,7 +347,7 @@ export class ChatCompletionClient {
     return {
       content,
       usage: presentUsage(normalized, usage?.total_tokens),
-      costUsd: hasReported ? reported : cost.totalCost,
+      costUsd: hasReported ? Math.min(reported, MAX_REPORTED_COST_USD) : cost.totalCost,
     };
   }
 

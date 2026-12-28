@@ -214,6 +214,21 @@ describe('ChatCompletionClient result', () => {
     expect(result.costUsd).toBeGreaterThan(0);
   });
 
+  it('counts a huge reported cost as 1e9, so sums over failed attempts stay finite', async () => {
+    const huge = { 'x-litellm-response-cost': '1.79e308' };
+    const { impl } = sequencedFetch([
+      { status: 503, headers: huge },
+      { body: COMPLETION, headers: huge },
+    ]);
+    const result = await new ChatCompletionClient({
+      ...base,
+      maxRetries: 1,
+      baseDelayMs: 1,
+      fetchImpl: impl,
+    }).complete('s', 'u');
+    expect(result.costUsd).toBe(2e9);
+  });
+
   it('falls back to the price table when the reported cost is not a non-negative number', async () => {
     const { impl } = fakeFetch({
       body: COMPLETION,

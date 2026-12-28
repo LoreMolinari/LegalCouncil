@@ -1,5 +1,6 @@
 import http from 'node:http';
 import https from 'node:https';
+import { MAX_REPORTED_COST_USD } from './reported-cost.js';
 import { ChatCompletionError } from './chat-stream.js';
 
 type RequestOptions = {
@@ -28,12 +29,6 @@ export function isStrictBearerKey(key: string): boolean {
 function transportFailure(message: string, cost: number | undefined): never {
   throw new ChatCompletionError('strict provider', message, undefined, cost);
 }
-
-/**
- * The most one reported cost counts for. A larger figure is recorded as this much, never dropped:
- * it still stops the run at its cap, and sums of recorded costs stay finite.
- */
-const MAX_REPORTED_COST_USD = 1e9;
 
 function reportedCost(rawHeaders: readonly string[]): number | undefined {
   const values: string[] = [];
