@@ -164,10 +164,10 @@ describe('DOCX main document part', () => {
       ['upper case', name.toUpperCase()],
       ['a leading slash', `/${name}`],
       ['a leading ./', `./${name}`],
-      ['a dot segment', name.replace('/', '/./')],
-      ['a backslash', name.replace('/', '\\')],
+      ['a dot segment', name.replaceAll('/', '/./')],
+      ['a backslash', name.replaceAll('/', '\\')],
       ['an encoded letter', name.replace('word', '%77ord')],
-      ['an encoded slash', name.replace('/', '%2F')],
+      ['an encoded slash', name.replaceAll('/', '%2F')],
     ])('is refused next to a twin with %s', async (_, twin) => {
       await expect(
         parse({
@@ -185,7 +185,7 @@ describe('DOCX main document part', () => {
   });
 
   it.each(['word/%64ocument.xml', 'word/100%.xml'])('reads the one part %s names', async (name) => {
-    const entry = name.replace('%64', 'd');
+    const entry = name.replaceAll('%64', 'd');
     const text = await textOf({ '_rels/.rels': rels(name), [entry]: documentXml('Uno') });
     expect(text).toBe('Uno');
   });
