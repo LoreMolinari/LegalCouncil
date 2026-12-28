@@ -61,6 +61,7 @@ interface NdjsonPayloads {
     side: string;
     classification: string;
     size_bytes: number;
+    warnings: string[];
   };
   dossier_draft: {
     case_id: string;

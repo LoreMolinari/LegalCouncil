@@ -16,6 +16,7 @@ import { runStrictWorker } from '../../src/engine/strict-worker.js';
 import { save } from '../../src/engine/strict-worker-state.js';
 import { openStrictTurn } from '../../src/engine/strict-worker-turn.js';
 import { strictV2InitialFixture } from './strict-v2-accepted-fixture.js';
+import { PricingDayChanged } from '../../src/types/pricing-day.js';
 
 const owner = { pid: process.pid, processIdentity: 'test-process', handshakeId: 'nonce' };
 const lease = { rootId: 'root', epoch: 1 };
@@ -306,6 +307,15 @@ describe('strict v2 rejected actor cost', () => {
           pricingDate: '2026-11-15',
         }),
       ).toThrow('Dispatch blocked: prepared pricing day changed');
+      expect(() =>
+        writes.dispatchActor(owner, write(2), 0, 'stale', {
+          version: 'strict-dispatch-bound-v2',
+          bodySha256: 'a'.repeat(64),
+          requestBytes: 123,
+          costUpperBoundUsd: 2.01,
+          pricingDate: '2026-11-15',
+        }),
+      ).toThrow(PricingDayChanged);
       expect(db.prepare('SELECT count(*) FROM strict_v2_call_receipts').pluck().get()).toBe(0);
       expect(
         db.prepare('SELECT checkpoint_bytes FROM strict_v2_checkpoints').pluck().get(),

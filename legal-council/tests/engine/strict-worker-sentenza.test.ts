@@ -84,6 +84,25 @@ describe('strict outcome labels across classifier revisions', () => {
     }
   });
 
+  it('splits a ruling with a long run of spaces after a heading word in linear time', async () => {
+    const started = performance.now();
+    const db = await recordRuling(
+      undefined,
+      `Fatti${' '.repeat(65_536)}x\n\nDispositivo: Rigetta la domanda.`,
+    );
+    try {
+      expect(performance.now() - started).toBeLessThan(2_000);
+      expect(
+        db.prepare("SELECT dispositivo FROM run_outcomes WHERE id = 'child'").pluck().get(),
+      ).toBe('Rigetta la domanda.');
+      expect(
+        validateStrictV2ActiveHistory(adaptVerifiedStrictV2History(db, 'root'), binding).ok,
+      ).toBe(true);
+    } finally {
+      db.close();
+    }
+  });
+
   it('records the shared classifier label for a negated finding', async () => {
     const db = await recordRuling();
     try {

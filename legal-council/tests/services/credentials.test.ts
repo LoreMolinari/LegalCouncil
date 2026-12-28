@@ -4,10 +4,15 @@
  * in-memory store; the real one is never touched.
  */
 
+import { inspect } from 'node:util';
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { openTestDb, closeDb } from '../../src/db/index.js';
 import { getApiKeyByProvider } from '../../src/db/api_keys.js';
-import { setKeyStore, keytarKeyStore, KeychainError } from '../../src/engine/providers/keychain.js';
+import {
+  setKeyStore,
+  osKeychainStore,
+  KeychainError,
+} from '../../src/engine/providers/keychain.js';
 import {
   hasStoredKey,
   hashKey,
@@ -88,10 +93,33 @@ describe('Key handling', () => {
   });
 
   afterAll(() => {
-    setKeyStore(keytarKeyStore);
+    setKeyStore(osKeychainStore);
     closeDb();
     if (savedLiteLLMKey === undefined) delete process.env.LITELLM_API_KEY;
     else process.env.LITELLM_API_KEY = savedLiteLLMKey;
+  });
+
+  it.each([
+    ['a line break', 'sk-abcd\r\nEFGHSECRET'],
+    ['a space', 'sk-abcd EFGHSECRET'],
+    ['a non-ASCII character', 'sk-abcd\u00e9EFGHSECRET'],
+    ['more than 1024 characters', `sk-${'EFGHSECRET'.repeat(120)}`],
+  ])('refuses a key with %s before the keychain write, without quoting it', async (_, key) => {
+    const set = vi.spyOn(memoryStore, 'set');
+    const failure = await storeProviderKey(db, 'openai', key).catch((error: unknown) => error);
+    expect(failure).toBeInstanceOf(ServiceError);
+    expect((failure as ServiceError).code).toBe('validation');
+    expect((failure as Error).message).not.toContain('EFGHSECRET');
+    expect(set).not.toHaveBeenCalled();
+    expect(getApiKeyByProvider(db, 'openai')).toBeUndefined();
+  });
+
+  it('refuses a label longer than 200 characters', async () => {
+    const set = vi.spyOn(memoryStore, 'set');
+    await expect(
+      storeProviderKey(db, 'litellm', 'sk-proxy-label', 'x'.repeat(201)),
+    ).rejects.toMatchObject({ code: 'validation' });
+    expect(set).not.toHaveBeenCalled();
   });
 
   it('reports whether the keychain holds a key, without returning it', async () => {
@@ -136,6 +164,47 @@ describe('Key handling', () => {
       'Unlock the keychain, or set OPENAI_API_KEY for this session.',
     );
     expect((failure as ServiceError).cause).toBeInstanceOf(KeychainError);
+  });
+
+  it('redacts a key that a keychain error quotes', async () => {
+    setKeyStore({
+      ...lockedStore,
+      get: async () => {
+        throw new KeychainError('openai', 'rejected sk-proj-SecretTail12345');
+      },
+    });
+    const failure = await hasStoredKey('openai').catch((err: unknown) => String(err));
+    expect(failure).toContain('rejected [redacted]');
+    expect(failure).not.toContain('SecretTail');
+  });
+
+  it('leaves no key in the cause of a failed write', async () => {
+    const key = 'plain-proxy-key-1';
+    setKeyStore({
+      ...lockedStore,
+      set: async () => {
+        throw new KeychainError('litellm', `rejected ${key}`, { cause: new Error(`bad ${key}`) });
+      },
+    });
+    const failure = await storeProviderKey(db, 'litellm', key).catch((err: unknown) => err);
+    expect(inspect(failure, { depth: null, showHidden: true })).not.toContain(key);
+    expect((failure as ServiceError).message).toContain('rejected [redacted]');
+    expect((failure as ServiceError).cause).toBeInstanceOf(KeychainError);
+    expect((failure as ServiceError).cause).toMatchObject({
+      provider: 'litellm',
+      cause: { message: 'bad [redacted]' },
+    });
+  });
+
+  it('leaves no key in the cause of a failed read', async () => {
+    setKeyStore({
+      ...lockedStore,
+      get: async () => {
+        throw new KeychainError('openai', 'rejected sk-proj-SecretTail12345');
+      },
+    });
+    const failure = await hasStoredKey('openai').catch((err: unknown) => err);
+    expect(inspect(failure, { depth: null, showHidden: true })).not.toContain('SecretTail');
   });
 
   it('refuses to record a key the keychain could not store, and keeps the cause', async () => {
@@ -189,6 +258,26 @@ describe('Key handling', () => {
     expect(process.env.LITELLM_API_KEY).toBeUndefined();
     setKeyStore(memoryStore);
     await removeProviderKey(db, 'litellm');
+  });
+
+  it('says how to enter a recorded key again when the keychain no longer holds it', async () => {
+    await storeProviderKey(db, 'litellm', 'sk-proxy-lost');
+    entries.clear();
+    const failure = await loadProviderKeysIntoEnvironment(db, 'litellm').catch(
+      (err: unknown) => err,
+    );
+    expect(failure).toBeInstanceOf(ServiceError);
+    expect(failure).toMatchObject({ code: 'precondition' });
+    const { message } = failure as ServiceError;
+    expect(message).toContain('litellm key is not in the OS keychain');
+    expect(message).toContain('lc keys set litellm');
+    expect(message).toContain('LITELLM_API_KEY');
+    expect(process.env.LITELLM_API_KEY).toBeUndefined();
+
+    // Another provider's lost key does not matter to the caller, and removing the record clears it.
+    await expect(loadProviderKeysIntoEnvironment(db, 'openai')).resolves.toBeUndefined();
+    expect(await removeProviderKey(db, 'litellm')).toBe(true);
+    await expect(loadProviderKeysIntoEnvironment(db, 'litellm')).resolves.toBeUndefined();
   });
 
   it('warns and skips a provider the caller does not need when its keychain entry cannot be read', async () => {

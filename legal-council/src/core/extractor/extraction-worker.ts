@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import { sep } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { EXTRACTION_CHILD_SOURCE } from './extraction-child-source.js';
 
 const MB = 1024 * 1024;
@@ -22,9 +23,14 @@ const MAX_REPLY_BYTES = REPLY_HEADER_BYTES + 2 * MAX_REPLY_CHARS;
 
 export const DEFAULT_EXTRACTION_TIMEOUT_MS = 60_000;
 
+/** Working folder of a job without packagesDir: it holds only this module's code. */
+const CODE_DIR = fileURLToPath(new URL('.', import.meta.url));
+
 interface ExtractionText {
   text: string;
   pageCount?: number;
+  /** Set when a reader of the document may not see some of the text. */
+  possiblyInvisible?: true;
 }
 
 interface ExtractionWorkerJob {
@@ -43,7 +49,13 @@ interface ExtractionWorkerJob {
 /** The node_modules folder that holds a resolved package file and the packages it depends on. */
 export function packagesDirOf(resolvedFile: string): string {
   const folder = `${sep}node_modules${sep}`;
-  return resolvedFile.slice(0, resolvedFile.lastIndexOf(folder) + folder.length);
+  const index = resolvedFile.lastIndexOf(folder);
+  if (index === -1) {
+    throw new Error(
+      `Document parsing is unavailable: ${resolvedFile} is not inside a node_modules folder`,
+    );
+  }
+  return resolvedFile.slice(0, index + folder.length);
 }
 
 let running = 0;
@@ -94,6 +106,8 @@ export async function runExtractionWorker(job: ExtractionWorkerJob): Promise<Ext
  * reads only packagesDir. Node's permission model does not cover the network on Node 22 and 24.
  */
 function childArguments(job: ExtractionWorkerJob): string[] {
+  const permissions = ['--permission'];
+  if (job.packagesDir) permissions.push(`--allow-fs-read=${job.packagesDir}`);
   const metadata = JSON.stringify({
     source: job.source,
     workerData: job.workerData,
@@ -103,14 +117,16 @@ function childArguments(job: ExtractionWorkerJob): string[] {
     pollMs: MEMORY_POLL_MS,
     maxTextChars: MAX_REPLY_CHARS,
     maxErrorChars: MAX_ERROR_CHARS,
+    // The parser thread gets the child's permissions without the right to start workers.
+    workerExecArgv: permissions,
   });
-  const permissions = ['--permission', '--allow-worker'];
-  if (job.packagesDir) permissions.push(`--allow-fs-read=${job.packagesDir}`);
-  return [...permissions, '--eval', EXTRACTION_CHILD_SOURCE, '--', metadata];
+  return [...permissions, '--allow-worker', '--eval', EXTRACTION_CHILD_SOURCE, '--', metadata];
 }
 
 function runChild(job: ExtractionWorkerJob): Promise<ExtractionText> {
   const child = spawn(process.execPath, childArguments(job), {
+    // A worker started with its own permission flags may also read its working folder.
+    cwd: job.packagesDir ?? CODE_DIR,
     // Node otherwise forwards NODE_V8_COVERAGE even with an explicit empty environment.
     env: { NODE_V8_COVERAGE: undefined },
     stdio: ['pipe', 'pipe', 'ignore'],
@@ -165,8 +181,12 @@ function decodeReply(chunks: Buffer[], bytes: number): ExtractionText | Error | 
   if (reply[0] === 0 && bodyBytes <= 2 * MAX_ERROR_CHARS) {
     return new Error(reply.toString('utf16le', REPLY_HEADER_BYTES));
   }
-  if (reply[0] !== 1) return;
+  if (reply[0] !== 1 && reply[0] !== 2) return;
   const text = reply.toString('utf16le', REPLY_HEADER_BYTES);
   const pageCount = reply.readUInt32LE(1);
-  return pageCount === 0xffffffff ? { text } : { text, pageCount };
+  return {
+    text,
+    ...(pageCount !== 0xffffffff && { pageCount }),
+    ...(reply[0] === 2 && { possiblyInvisible: true }),
+  };
 }

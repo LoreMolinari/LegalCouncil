@@ -31,6 +31,8 @@ const view: SettingsView = {
   },
   providers: [],
   disclaimer_acknowledged: false,
+  drafting_model: 'mock',
+  litellm_base_url_suggestion: null,
 };
 
 afterEach(() => {

@@ -17,12 +17,21 @@ unset OPENAI_API_KEY ANTHROPIC_API_KEY LITELLM_API_KEY
 
 cat >"$SMOKE_HOME/offline.cjs" <<'EOF'
 const net = require('node:net');
+const dgram = require('node:dgram');
+const dns = require('node:dns');
 const fs = require('node:fs');
 const deny = () => {
   fs.appendFileSync(process.env.HOME + '/network-attempts', 'network attempted\n');
   throw new Error('Network access is forbidden during the first-run smoke test');
 };
 net.Socket.prototype.connect = deny;
+dgram.Socket.prototype.connect = deny;
+dgram.Socket.prototype.send = deny;
+for (const target of [dns, dns.Resolver.prototype, dns.promises, dns.promises.Resolver.prototype]) {
+  for (const name of Object.getOwnPropertyNames(target)) {
+    if (/^(lookup|lookupService|reverse|resolve\w*)$/.test(name)) target[name] = deny;
+  }
+}
 globalThis.fetch = deny;
 EOF
 export NODE_OPTIONS="--require=\"$SMOKE_HOME/offline.cjs\""

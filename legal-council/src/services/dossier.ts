@@ -18,7 +18,7 @@ import { readDocumentLocally } from './document-uploads.js';
 import { ExtractionProvider } from './drafting-provider.js';
 import { MockExtractionProvider } from './mock-drafting-provider.js';
 import { DIRECT_ENDPOINTS, draftingTargetFromSettings } from './run-providers.js';
-import { readConfig } from './settings.js';
+import { effectiveDraftingModel, readConfig } from './settings.js';
 import {
   ExtractionOrchestrator,
   SIDE_ATTRIBUTION_ERRORS,
@@ -184,17 +184,19 @@ interface AiDraftOptions {
   providerDisclosureConfirmed: boolean;
   expectedProvider?: string;
   expectedBaseUrl?: string;
+  expectedModel?: string;
 }
 
 function requireDraftDestination(
   db: Database.Database,
   options: AiDraftOptions,
-): { provider: string; baseUrl: string } {
+): { provider: string; baseUrl: string; model: string } {
   if (
     options.providerDisclosureConfirmed !== true ||
     typeof options.expectedProvider !== 'string' ||
     options.expectedProvider.length === 0 ||
-    typeof options.expectedBaseUrl !== 'string'
+    typeof options.expectedBaseUrl !== 'string' ||
+    typeof options.expectedModel !== 'string'
   ) {
     const settings = readConfig(db);
     const provider = settings.default_provider.value;
@@ -208,20 +210,28 @@ function requireDraftDestination(
             : provider === 'anthropic'
               ? `Anthropic at ${DIRECT_ENDPOINTS.anthropic}`
               : `the configured provider ${provider}`;
+    const model = effectiveDraftingModel(settings) || '(not configured)';
     throw new ServiceError(
       'consent_required',
-      `AI drafting uses ${destination}. Extracted document text may be sent there. Confirm this disclosure with the expected provider and base URL to continue.`,
+      `AI drafting uses ${destination} with model ${model}. Extracted document text may be sent there. Confirm this disclosure with the expected provider, base URL and model to continue.`,
     );
   }
   return {
     provider: options.expectedProvider,
     baseUrl: options.expectedBaseUrl,
+    model: options.expectedModel,
   };
 }
 
 /**
+ * Cases with an AI draft running in this process. A second draft of the same case would pay for a
+ * provider call whose result is then refused as stale. Another process is not covered.
+ */
+const aiDraftsRunning = new Set<string>();
+
+/**
  * AI draft: sends extracted document text to the configured provider. Refused
- * unless the caller has confirmed that disclosure.
+ * unless the caller has confirmed that disclosure, and while another AI draft of the case runs.
  */
 export async function draftDossierWithAi(
   db: Database.Database,
@@ -229,6 +239,25 @@ export async function draftDossierWithAi(
   options: AiDraftOptions,
 ): Promise<DossierView> {
   const expectedDestination = requireDraftDestination(db, options);
+  if (aiDraftsRunning.has(caseId)) {
+    throw new ServiceError(
+      'conflict',
+      'An AI draft of this case is already running. Wait for it to finish, then try again.',
+    );
+  }
+  aiDraftsRunning.add(caseId);
+  try {
+    return await draftWithAi(db, caseId, expectedDestination);
+  } finally {
+    aiDraftsRunning.delete(caseId);
+  }
+}
+
+function draftWithAi(
+  db: Database.Database,
+  caseId: string,
+  expectedDestination: { provider: string; baseUrl: string; model: string },
+): Promise<DossierView> {
   return draftFromCurrentInput(db, caseId, async ({ case_, documents }) => {
     const sources = documents.map((doc) => ({
       ...documentSource(doc),

@@ -2,7 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
-import '@/lib/i18n';
+import i18n from '@/lib/i18n';
 import { ApiError, type SettingsView } from '@/lib/api';
 import { EngineSettingsFields } from '@/components/EngineSettingsFields';
 
@@ -32,6 +32,8 @@ function settingsView(config: Partial<SettingsView['config']> = {}): SettingsVie
     },
     config_sources: {},
     disclaimer_acknowledged: false,
+    drafting_model: 'gpt-test',
+    litellm_base_url_suggestion: null,
     providers: [],
   };
 }
@@ -62,6 +64,14 @@ beforeEach(() => {
 afterEach(() => cleanup());
 
 describe('EngineSettingsFields', () => {
+  it('suggests the IPv4 loopback address for a local proxy, not localhost', () => {
+    renderFields(settingsView({ default_provider: 'litellm' }));
+    const url = screen.getByLabelText(URL_LABEL) as HTMLInputElement;
+    expect(url.placeholder).toBe('http://127.0.0.1:4000');
+    expect(i18n.t('settings.serverSettings.litellmBaseUrlHint')).toContain('http://127.0.0.1:4000');
+    expect(i18n.t('settings.serverSettings.litellmBaseUrlHint')).not.toContain('http://localhost');
+  });
+
   it('shows the stored provider and model', () => {
     renderFields();
     expect((screen.getByLabelText(PROVIDER) as HTMLSelectElement).value).toBe('openai');
@@ -197,5 +207,23 @@ describe('EngineSettingsFields', () => {
       { default_model: 'gpt-next' },
       { default_provider: 'anthropic' },
     ]);
+  });
+});
+
+describe('a localhost proxy address', () => {
+  it('shows the warning once the server has saved the address, tied to the field', async () => {
+    await i18n.changeLanguage('en');
+    const url = 'http://localhost:4000';
+    putSettings.mockResolvedValue({
+      ...settingsView({ default_provider: 'litellm', litellm_base_url: url }),
+      litellm_base_url_suggestion: 'http://127.0.0.1:4000',
+    });
+    renderFields(settingsView({ default_provider: 'litellm' }));
+    const field = document.getElementById('test-litellm-url') as HTMLInputElement;
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.change(field, { target: { value: url } });
+    fireEvent.blur(field);
+    const warning = await screen.findByText(/Use http:\/\/127\.0\.0\.1:4000 instead/);
+    expect(field.getAttribute('aria-describedby')).toContain(warning.id);
   });
 });

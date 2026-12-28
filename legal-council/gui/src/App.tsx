@@ -15,10 +15,13 @@ import SettingsPage from '@/pages/Settings';
 import { AlertTriangle } from 'lucide-react';
 import { LoadingText } from '@/components/ui';
 
-/** Reads runId from the URL and renders the courtroom screen. */
+/**
+ * Reads runId from the URL and renders the courtroom screen. The key gives each run a fresh
+ * screen, so stop and sub-run state from one run never carries over to the next.
+ */
 function RoomPage() {
   const { runId } = useParams();
-  return <CourtroomScreen runId={runId!} />;
+  return <CourtroomScreen key={runId} runId={runId!} />;
 }
 
 /** Shown on every page when the API is not connected, with the recovery action. */

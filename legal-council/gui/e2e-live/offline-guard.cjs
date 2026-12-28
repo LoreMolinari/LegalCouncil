@@ -64,7 +64,7 @@ dnsPromises.lookup = function (hostname, ...args) {
 
 for (const target of [dns, dns.Resolver.prototype, dnsPromises, dnsPromises.Resolver.prototype]) {
   for (const name of Object.getOwnPropertyNames(target)) {
-    if (name === 'reverse' || name.startsWith('resolve')) {
+    if (name === 'reverse' || name === 'lookupService' || name.startsWith('resolve')) {
       target[name] = function () {
         deny('DNS resolver access is forbidden during live mock tests');
       };

@@ -1,8 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import * as fs from 'node:fs/promises';
 import { documentsDir } from '../../src/db/paths.js';
 import { closeDb, documentCount, getDocumentById, openTestDb } from '../../src/db/index.js';
 import { createCaseRecord } from '../../src/services/cases.js';
+import { TextParser } from '../../src/core/extractor/index.js';
 import {
   readDocumentLocally,
   uploadDocument,
@@ -34,6 +35,64 @@ beforeAll(() => {
 afterAll(async () => {
   closeDb();
   await fs.rm(`${documentsDir()}/upload-race-case`, { recursive: true, force: true });
+  await fs.rm(`${documentsDir()}/upload-redact-case`, { recursive: true, force: true });
+  await fs.rm(`${documentsDir()}/upload-check-case`, { recursive: true, force: true });
+});
+
+describe('unreadable uploads', () => {
+  it('redacts a key that the parser message quotes', async () => {
+    createCaseRecord(db, {
+      id: 'upload-redact-case',
+      procedure_type: 'civil',
+      role: 'attore',
+      proceeding_start_date: '2024-01-15',
+    });
+    const quoted = new Error('bad text sk-proj-SecretTail12345');
+    vi.spyOn(TextParser.prototype, 'hasText').mockRejectedValue(quoted);
+    vi.spyOn(TextParser.prototype, 'parseBytes').mockRejectedValue(quoted);
+    const failure = await uploadDocumentWithText(db, 'upload-redact-case', {
+      filename: 'a.txt',
+      data: Buffer.from('text'),
+      side: 'attore',
+      classification: 'claim',
+    }).catch((err: unknown) => String(err));
+    const stored = uploadDocument(db, 'upload-redact-case', {
+      filename: 'b.txt',
+      data: Buffer.from('text'),
+      side: 'attore',
+      classification: 'claim',
+    });
+    await expect(readDocumentLocally(getDocumentById(db, stored.id)!)).rejects.toThrow(
+      'could not be read: bad text [redacted]',
+    );
+    vi.restoreAllMocks();
+    expect(failure).toContain('could not be read: bad text [redacted]');
+    expect(failure).not.toContain('SecretTail');
+  });
+});
+
+describe('text uploads', () => {
+  it('check for text without parsing the whole file', async () => {
+    createCaseRecord(db, {
+      id: 'upload-check-case',
+      procedure_type: 'civil',
+      role: 'attore',
+      proceeding_start_date: '2024-01-15',
+    });
+    const parse = vi.spyOn(TextParser.prototype, 'parseBytes');
+    const upload = (filename: string, data: Buffer) =>
+      uploadDocumentWithText(db, 'upload-check-case', {
+        filename,
+        data,
+        side: 'attore',
+        classification: 'claim',
+      });
+    await upload('atto.txt', Buffer.from('Testo.'));
+    await expect(upload('vuoto.txt', Buffer.from(' \n '))).rejects.toThrow('no extractable text');
+    expect(parse).not.toHaveBeenCalled();
+    vi.restoreAllMocks();
+    expect(documentCount(db, 'upload-check-case')).toBe(1);
+  });
 });
 
 describe('concurrent document uploads', () => {

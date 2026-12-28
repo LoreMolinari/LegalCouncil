@@ -34,11 +34,12 @@ export default {
       aiHint:
         'Usa il testo estratto dai documenti di questa pratica per scrivere la bozza. I file originali non vengono inviati.',
       aiProvider:
-        'Destinazione: {{destination}}. Un proxy può inoltrare il testo a un altro provider.',
+        'Destinazione: {{destination}}, modello {{model}}. Un proxy può inoltrare il testo a un altro provider.',
       aiProviderUnknown:
         'Destinazione non disponibile. Controlla le Impostazioni prima di procedere.',
       mockDestination: 'Mock locale (senza rete)',
       urlMissing: 'URL del proxy non configurato',
+      modelMissing: 'non configurato',
       aiConsent:
         'Capisco che il testo estratto dai documenti di questa pratica potrebbe essere inviato alla destinazione indicata sopra per scrivere la bozza.',
       ai: 'Crea bozza con IA',

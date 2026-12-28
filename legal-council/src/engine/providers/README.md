@@ -8,7 +8,7 @@ This directory defines the model catalogue, pricing helpers, provider types, and
 | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `models.ts`   | `capabilityTable` and `findModelEntry`: the model catalogue, tiers, per-million-token prices with required first-party provenance, and per-model run request defaults (`runRequest`: output budget, extra body fields).                      |
 | `cost.ts`     | `calculateCallCost`: unrounded catalog arithmetic over dated context bands and normalized usage; `createEstimatedUsage` builds heuristic usage estimates. `services/run-launch.ts` coordinates run caps; global budget policy is in the run and strict-v2 service modules. |
-| `keychain.ts` | The `KeyStore` seam, its keytar-backed default (`keytarKeyStore`, `getKeyStore`, `setKeyStore`) and `KeychainError`. Nothing but `services/credentials.ts` calls it.                                                                         |
+| `keychain.ts` | The `KeyStore` seam, its default on the OS keychain (`osKeychainStore`, `getKeyStore`, `setKeyStore`) and `KeychainError`. Nothing but `services/credentials.ts` calls it.                                                                         |
 | `types.ts`    | Shared types, including the `AgentProvider` interface the run path calls.                                                                                                                                                                    |
 
 ## Call path
@@ -67,10 +67,9 @@ Provider keys live in the OS keychain (service `legal-council`, one account per 
 `src/services/credentials.ts` is the only caller of the `KeyStore`. Tests inject an in-memory store
 with `setKeyStore`. SQLite stores only a hash and a label.
 
-A missing key reads as `undefined` and deletes as a no-op. When keytar reports a failure (a locked,
-denied or unreachable keychain), the store throws `KeychainError`, which carries the provider and the
-keychain's error as its cause. When keytar cannot be loaded at all, `get` returns `undefined`, `set`
-throws `KeychainError` and `delete` does nothing. `credentials.ts` turns `KeychainError` into an
+A missing key reads as `undefined` and deletes as a no-op. When the keychain reports a failure (a locked,
+denied or unreachable keychain), or its native module (`@napi-rs/keyring`) cannot be loaded, the store throws `KeychainError`, which carries the provider and the
+underlying error as its cause. `credentials.ts` turns `KeychainError` into an
 actionable precondition error (409 in the API).
 
 ## Data residency
@@ -83,7 +82,7 @@ underlying model runs either. Check residency with the provider.
 - `tests/engine/chat-completion.test.ts`: the request, the streamed reassembly, the error excerpt, the empty-completion causes and the cost rule.
 - `tests/engine/turn-resolution.test.ts`: the run-path provider (`OpenAICompatibleAgentProvider`) and the settings that choose it (`providerFromSettings`).
 - `tests/providers/cost.test.ts`: the price table and cost arithmetic.
-- `tests/providers/keychain.test.ts`: the `KeyStore` seam, the keytar default and its failures.
+- `tests/providers/keychain.test.ts`: the `KeyStore` seam, the OS keychain default and its failures.
 - `tests/providers/run-providers-parity.test.ts`: the GUI run providers match the launcher's.
 - `tests/providers.test.ts`: the model catalogue.
 - `tests/services/credentials.test.ts`: key format, the hash, presence checks, keychain failures and copying keys into the environment.

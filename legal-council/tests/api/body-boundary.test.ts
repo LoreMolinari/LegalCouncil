@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApiServer, type ApiServer } from '../../src/api/server.js';
 import { MAX_JSON_BODY_BYTES } from '../../src/api/routes.js';
 import { closeDb, openTestDb } from '../../src/db/index.js';
-import { keytarKeyStore, setKeyStore } from '../../src/engine/providers/keychain.js';
+import { osKeychainStore, setKeyStore } from '../../src/engine/providers/keychain.js';
 import { createMemoryStore } from '../helpers/key-stores.js';
 
 const TOKEN = 'd'.repeat(64);
@@ -21,7 +21,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await server.close();
   closeDb();
-  setKeyStore(keytarKeyStore);
+  setKeyStore(osKeychainStore);
 });
 
 interface Sent {

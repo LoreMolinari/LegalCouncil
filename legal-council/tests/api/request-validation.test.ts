@@ -96,6 +96,10 @@ describe('run setup validation', () => {
       [{ kind: 'judge' }],
       [{ ...validAxis('judge'), kind: 'weather' }],
       [{ ...validAxis('judge'), user_override: 'no' }],
+      [{ ...validAxis('judge'), extra: 'x' }],
+      [validAxis('judge'), validAxis('judge')],
+      [{ ...validAxis('judge'), label: 'x'.repeat(201) }],
+      [{ ...validAxis('judge'), prompt_fragment: 'x'.repeat(2_001) }],
     ]) {
       const res = await call('POST', '/cases/civil-case/runs', {
         procedure_id: 'civil_ordinary',
@@ -124,7 +128,11 @@ describe('run setup validation', () => {
       procedure_id: 'civil_ordinary',
       n_runs: 1,
       profile: { fidelity: 'compressed', length: 'concise' },
-      axes: [validAxis('judge'), validAxis('opposing'), validAxis('procedural')],
+      axes: [
+        { ...validAxis('judge'), label: 'x'.repeat(200) },
+        { ...validAxis('opposing'), prompt_fragment: 'x'.repeat(2_000) },
+        validAxis('procedural'),
+      ],
     });
     expect(res.status).toBe(201);
   });
@@ -222,6 +230,26 @@ describe('transcript paging validation', () => {
       expect(res.json.error.code).toBe('validation_failed');
     }
     expect((await call('GET', `/runs/${run.id}/transcript?offset=0&limit=5`)).status).toBe(200);
+  });
+
+  it('refuses a limit that is not an integer from 1 to 1000', async () => {
+    const run = (await call('GET', '/cases/civil-case/runs')).json.runs[0];
+    for (const limit of ['0', '-1', '1001', '99999', '', ' ', 'abc', '2.5', '1e3', '0x10']) {
+      for (const cursor of ['offset=0', 'after=0']) {
+        const res = await call('GET', `/runs/${run.id}/transcript?${cursor}&limit=${limit}`);
+        expect(res.status, `${cursor} limit=${limit}`).toBe(400);
+        expect(res.json.error).toMatchObject({
+          code: 'validation_failed',
+          message: 'limit must be an integer from 1 to 1000',
+        });
+      }
+    }
+    for (const limit of ['1', '1000']) {
+      const res = await call('GET', `/runs/${run.id}/transcript?limit=${limit}`);
+      expect(res.status, limit).toBe(200);
+      expect(res.json.limit).toBe(Number(limit));
+    }
+    expect((await call('GET', `/runs/${run.id}/transcript`)).json.limit).toBe(200);
   });
 });
 

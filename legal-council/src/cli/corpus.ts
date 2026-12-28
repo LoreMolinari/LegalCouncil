@@ -5,11 +5,10 @@
 import type { Command } from 'commander';
 import { openDb, closeDb } from '../db/connection.js';
 import { emitEvent, outputMode, printDocument, printLines } from './output.js';
-import * as fs from 'node:fs';
 import { fail } from './fail.js';
 import { escapeControl } from './format.js';
+import { MAX_CORPUS_SOURCE_BYTES, readFileBounded } from './bounded-read.js';
 import {
-  clearCorpus,
   corpusRows,
   getCorpusStatus,
   loadDemoCorpus,
@@ -38,7 +37,9 @@ export function registerCorpusCommands(program: Command): void {
         try {
           let rawData: string;
           try {
-            rawData = fs.readFileSync(source, 'utf-8');
+            rawData = readFileBounded(source, MAX_CORPUS_SOURCE_BYTES, 'Corpus source').toString(
+              'utf-8',
+            );
           } catch (err: unknown) {
             fail(
               mode,
@@ -131,12 +132,9 @@ export function registerCorpusCommands(program: Command): void {
       const mode = outputMode(program);
 
       try {
-        if (options.clear) {
-          emitEvent(mode, 'corpus_demo_clear', {});
-          clearCorpus(db);
-        }
-
-        const loaded = loadDemoCorpus(db);
+        // The clear commits with the load, so a failed load keeps the previous corpus.
+        if (options.clear) emitEvent(mode, 'corpus_demo_clear', {});
+        const loaded = loadDemoCorpus(db, options.clear === true);
         const totalImported = loaded.reduce((total, corpus) => total + corpus.count, 0);
         for (const corpus of loaded) {
           printLines(mode, [`  ✅ ${escapeControl(corpus.law_name)}: ${corpus.count} articles`]);

@@ -11,11 +11,16 @@ import { createCase, getCaseById, listCases, setCaseName } from '../db/cases.js'
 import { createDossier } from '../db/dossier.js';
 import { listDocuments } from '../db/documents.js';
 import { generateUuid } from '../db/utils.js';
-import type { Case } from '../db/types.js';
+import type { Case, Document } from '../db/types.js';
 import { CASE_ROLES, PROCEDURE_TYPES, type CaseRole, type ProcedureType } from '../types/domain.js';
 import { ServiceError } from './errors.js';
 import type { LaunchRegistry } from './launch-registry.js';
-import { assertInside, managedRoot, removeManagedFile } from './managed-files.js';
+import {
+  assertInside,
+  managedRoot,
+  removableManagedPath,
+  removeManagedFile,
+} from './managed-files.js';
 
 const ID_PATTERN = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -120,12 +125,20 @@ export async function deleteCaseRecord(
 ): Promise<void> {
   getCaseOrThrow(db, caseId);
 
-  const documents = listDocuments(db, caseId);
   const root = managedRoot();
   const caseDir = resolve(root, caseId);
   assertInside(root, caseDir);
 
-  const outcome = eraseCase(db, caseId, (runIds) => runIds.some((id) => registry.has(id)));
+  // Listed in the erasing transaction, so a document another process added first is removed too.
+  let documents: Document[] = [];
+  const outcome = eraseCase(
+    db,
+    caseId,
+    (runIds) => runIds.some((id) => registry.has(id)),
+    () => {
+      documents = listDocuments(db, caseId);
+    },
+  );
   if (outcome === 'not_found') throw new ServiceError('not_found', `Case not found: ${caseId}`);
   if (outcome === 'active') {
     throw new ServiceError(
@@ -138,15 +151,14 @@ export async function deleteCaseRecord(
   let leftovers = 0;
   for (const doc of documents) {
     try {
-      const path = resolve(doc.file_path);
-      assertInside(root, path);
-      await removeManagedFile(path);
+      await removeManagedFile(doc.file_path);
     } catch {
       leftovers += 1;
     }
   }
   try {
-    await fsp.rmdir(caseDir);
+    const folder = await removableManagedPath(caseDir);
+    if (folder) await fsp.rmdir(folder);
   } catch (error) {
     const code = (error as NodeJS.ErrnoException).code;
     if (code !== 'ENOENT' && code !== 'ENOTEMPTY' && code !== 'EEXIST') leftovers += 1;
@@ -171,7 +183,8 @@ export function listCaseRecords(
   return listCases(db, options);
 }
 
-function isIsoDate(value: string): boolean {
+/** A real calendar date written YYYY-MM-DD. */
+export function isIsoDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;

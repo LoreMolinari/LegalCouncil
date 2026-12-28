@@ -6,6 +6,7 @@
 import type Database from 'better-sqlite3';
 import type { CostRecord } from '../types/run-store.js';
 import { legacyWrite } from './legacy-write-guard.js';
+import { assertStrictV2Transaction } from './strict-v2-connection.js';
 
 /** A cost event as stored. Token counts are null when the provider did not report them. */
 interface CostEventRow {
@@ -39,6 +40,29 @@ export function insertCostEvent(db: Database.Database, event: CostRecord, timest
       inputTokens === null || outputTokens === null ? null : inputTokens + outputTokens,
     );
   });
+}
+
+/** Marks a cost event that no provider reported: a released run counts its full cap as spent. */
+const CONSERVATIVE_CHARGE_PROVIDER = 'conservative-charge';
+
+/** Caller owns the strict release transaction; `legacyWrite` refuses strict runs by design. */
+export function insertConservativeCharge(
+  db: Database.Database,
+  runId: string,
+  costUsd: number,
+  timestamp: string,
+): void {
+  assertStrictV2Transaction(db);
+  db.prepare(
+    `INSERT INTO cost_events (id, run_id, timestamp, provider, model, cost_usd)
+     VALUES (?, ?, ?, ?, 'released-reservation', ?)`,
+  ).run(
+    `${CONSERVATIVE_CHARGE_PROVIDER}:${runId}`,
+    runId,
+    timestamp,
+    CONSERVATIVE_CHARGE_PROVIDER,
+    costUsd,
+  );
 }
 
 /** The cost events of exactly this run id, oldest first. */

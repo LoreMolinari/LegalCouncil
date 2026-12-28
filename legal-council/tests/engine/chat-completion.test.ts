@@ -214,6 +214,21 @@ describe('ChatCompletionClient result', () => {
     expect(result.costUsd).toBeGreaterThan(0);
   });
 
+  it.each(['1.79e308', '1e309'])('counts a reported cost of %s as 1e9 per call', async (cost) => {
+    const huge = { 'x-litellm-response-cost': cost };
+    const { impl } = sequencedFetch([
+      { status: 503, headers: huge },
+      { body: COMPLETION, headers: huge },
+    ]);
+    const result = await new ChatCompletionClient({
+      ...base,
+      maxRetries: 1,
+      baseDelayMs: 1,
+      fetchImpl: impl,
+    }).complete('s', 'u');
+    expect(result.costUsd).toBe(2e9);
+  });
+
   it('falls back to the price table when the reported cost is not a non-negative number', async () => {
     const { impl } = fakeFetch({
       body: COMPLETION,
@@ -681,6 +696,29 @@ describe('ChatCompletionClient retry', () => {
         fetchImpl: impl,
       }).complete('s', 'u'),
     ).rejects.toThrow(/litellm request failed: socket hung up/);
+  });
+
+  it('redacts a key that a transport failure quotes', async () => {
+    const impl = (async () => {
+      throw new TypeError('bad header Bearer proxy!SecretTail12345');
+    }) as unknown as typeof fetch;
+    const failure = await new ChatCompletionClient({ ...base, fetchImpl: impl })
+      .complete('s', 'u')
+      .catch((err: unknown) => String(err));
+    expect(failure).toContain('bad header [redacted]');
+    expect(failure).not.toContain('SecretTail');
+  });
+
+  it.each([false, true])('redacts a key in a body read failure (streaming: %s)', async (stream) => {
+    const body = new ReadableStream({
+      pull: (controller) => controller.error(new Error('reset; sent Bearer proxy!SecretTail12345')),
+    });
+    const impl = (async () => new Response(body, { status: 200 })) as unknown as typeof fetch;
+    const failure = await new ChatCompletionClient({ ...base, stream, fetchImpl: impl })
+      .complete('s', 'u')
+      .catch((err: unknown) => String(err));
+    expect(failure).toContain('[redacted]');
+    expect(failure).not.toContain('SecretTail');
   });
 
   it('never retries after a stream has started emitting, even on a mid-stream failure', async () => {

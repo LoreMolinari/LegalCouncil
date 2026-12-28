@@ -54,7 +54,7 @@ Set these for each run with the options of `runs create` or the API field `profi
 | `evidence_contest` | on, off | off | Adds the objections to evidence |
 | `length` | `concise`, `standard`, `detailed` | `standard` | Asks for shorter or longer acts and scales the cost estimate |
 
-Each run also has three variation axes, derived locally from the dossier: the judge's temperament (`judge`), the opponent's strategy (`opposing`), and the procedural framing (`procedural`). They shape the prompts. `runs create --axes <json>` or the API field `axes` overrides them.
+Each run also has three variation axes, derived locally from the dossier: the judge's temperament (`judge`), the opponent's strategy (`opposing`), and the procedural framing (`procedural`). They shape the prompts. `runs create --axes <json>` or the API field `axes` overrides them. Custom axes take each kind at most once, with exactly the fields listed in [Run setup](api-v1.md#runs); a `prompt_fragment` may hold up to 2000 characters and the other texts up to 200. The estimate counts their text.
 
 ## Schema
 

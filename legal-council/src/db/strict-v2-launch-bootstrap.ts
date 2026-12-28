@@ -179,8 +179,9 @@ export function bootstrapStrictV2Launch(
     requireSafeSnapshot(frozen);
     const expectedStoredCapUsd =
       frozen.expectedStoredCapUsd ?? frozen.snapshot.run.root.cost_cap_usd;
-    if (!Number.isFinite(expectedStoredCapUsd) || expectedStoredCapUsd <= 0)
-      throw new Error('Invalid expected stored cap');
+    // Only compared with the row, so a replacement cap can correct an out-of-range stored one.
+    // `reserve` checks the cap that is written.
+    if (!Number.isFinite(expectedStoredCapUsd)) throw new Error('Invalid expected stored cap');
     pendingRoot(db, frozen.snapshot, expectedStoredCapUsd);
     validateFamily(db, frozen.snapshot);
     reserve(db, frozen.snapshot, frozen.owner, readBudget(db));

@@ -12,9 +12,9 @@
  *      object (400), whether or not the route reads it (request-body.ts).
  */
 
-import { randomUUID } from 'node:crypto';
 import type Database from 'better-sqlite3';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import {
   createRouteTable,
   matchRoute,
@@ -30,6 +30,7 @@ import { LaunchRegistry } from '../services/launch-registry.js';
 import { redactForStorage } from '../core/redact.js';
 import { newGuiKey, serveGui } from './gui.js';
 import { checkedBody } from './request-body.js';
+import { logRequest } from './request-log.js';
 
 /**
  * Local development origins. `lc serve --dev` opts in; the bundled GUI uses its own origin.
@@ -204,14 +205,12 @@ export function createApiServer(options: ApiServerOptions): ApiServer {
     };
 
     const reply = await matched.route.handler(ctx);
+    const download = { ...cors, ...downloadHeaders(reply) };
     if ('binary' in reply) {
-      return sendBuffer(res, reply.status, reply.binary, reply.contentType, {
-        ...cors,
-        'Content-Disposition': `attachment; filename="${reply.filename}"`,
-      });
+      return sendBuffer(res, reply.status, reply.binary, reply.contentType, download);
     }
     if ('text' in reply) {
-      return sendText(res, reply.status, reply.text, reply.contentType, cors);
+      return sendText(res, reply.status, reply.text, reply.contentType, download);
     }
     if (reply.status === 204) {
       res.writeHead(204, cors);
@@ -273,7 +272,7 @@ export function createApiServer(options: ApiServerOptions): ApiServer {
           resolve({
             host,
             port: address.port,
-            url: `http://${host === '::1' ? '[::1]' : host}:${address.port}`,
+            url: boundUrl(address),
           });
         });
       });
@@ -304,53 +303,17 @@ function redactingLogger(sink: (message: string) => void): (message: string) => 
   return (message) => sink(redactForStorage(message));
 }
 
-/** Decoded first, so a percent-encoded home path or key is redacted too. */
-function loggedPath(pathname: string): string {
-  let decoded = pathname;
-  try {
-    decoded = decodeURIComponent(pathname);
-  } catch {
-    /* logged as sent */
-  }
-  return redactForStorage(decoded);
+/**
+ * The bound address, not the name: `localhost` covers two loopback families and only one is bound,
+ * so another local user could answer on the other.
+ */
+function boundUrl({ family, address, port }: AddressInfo): string {
+  return `http://${family === 'IPv6' ? `[${address}]` : address}:${port}`;
 }
 
-function logRequest(
-  req: IncomingMessage,
-  res: ServerResponse,
-  routes: RouteTable,
-  startTime: bigint,
-): void {
-  const pathname = (req.url ?? '/').split('?')[0];
-  try {
-    const elapsedMs = Number(process.hrtime.bigint() - startTime) / 1_000_000;
-    const match = matchRoute(routes, req.method ?? 'GET', pathname);
-    const entry: Record<string, unknown> = {
-      reqId: randomUUID(),
-      method: req.method ?? 'GET',
-      route: match.matched ? match.matched.route.path : loggedPath(pathname),
-      status: res.statusCode ?? 500,
-      duration: Math.round(elapsedMs),
-    };
-    if (match.matched && match.matched.params) {
-      const caseId = extractIdFromParams(match.matched.params, 'caseId');
-      const runId = extractIdFromParams(match.matched.params, 'runId');
-      if (caseId) entry.caseId = redactForStorage(caseId);
-      if (runId) entry.runId = redactForStorage(runId);
-    }
-    process.stderr.write(JSON.stringify(entry) + '\n');
-  } catch {
-    // matchRoute may throw for unmatched paths; log best-effort.
-    process.stderr.write(
-      JSON.stringify({
-        reqId: randomUUID(),
-        method: req.method ?? 'GET',
-        route: loggedPath(pathname),
-        status: res.statusCode ?? 500,
-        duration: Math.round(Number(process.hrtime.bigint() - startTime) / 1_000_000),
-      }) + '\n',
-    );
-  }
+function downloadHeaders(reply: { status: number; filename?: string }): Record<string, string> {
+  const { filename } = reply;
+  return filename ? { 'Content-Disposition': `attachment; filename="${filename}"` } : {};
 }
 
 function corsHeaders(origin: string): Record<string, string> {
@@ -385,15 +348,3 @@ function isOctetStream(req: IncomingMessage): boolean {
 }
 
 /** Extract caseId or runId from matched params by looking for expected key or value prefix. */
-function extractIdFromParams(
-  params: Record<string, string>,
-  paramName: 'caseId' | 'runId',
-): string | undefined {
-  if (paramName in params) return params[paramName];
-  for (const [, value] of Object.entries(params)) {
-    if (typeof value === 'string' && value.startsWith(paramName === 'caseId' ? 'case-' : 'run-')) {
-      return value;
-    }
-  }
-  return undefined;
-}

@@ -11,6 +11,7 @@ import { dirname } from 'node:path';
 import { apiTokenPath } from '../db/paths.js';
 
 const TOKEN_BYTES = 32;
+const MAX_TOKEN_FILE_BYTES = 1024;
 
 /**
  * Load the token file, creating it (mode 0600) if it does not exist. Two servers starting at once
@@ -36,15 +37,49 @@ export function ensureApiToken(path: string = apiTokenPath()): string {
 
 function readExistingToken(path: string): string {
   // Tighten a token file that other users could read.
-  fs.chmodSync(path, 0o600);
-  return readApiToken(path);
+  return parseToken(readTokenFile(path, true), path);
+}
+
+/**
+ * Reads the token through one descriptor. A link, or a file of another user, is refused: someone
+ * who could once write to the data folder may have planted it to choose the token.
+ */
+function readTokenFile(path: string, tighten: boolean): string {
+  const { O_RDONLY, O_NOFOLLOW = 0, O_NONBLOCK = 0 } = fs.constants;
+  let fd: number;
+  try {
+    fd = fs.openSync(path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ELOOP') throw untrustedTokenFile(path);
+    throw error;
+  }
+  try {
+    const stat = fs.fstatSync(fd);
+    const uid = process.getuid?.();
+    if (!stat.isFile() || (uid !== undefined && stat.uid !== uid)) throw untrustedTokenFile(path);
+    if (stat.size > MAX_TOKEN_FILE_BYTES) {
+      throw new Error(
+        `The API token file at ${path} is too large. Delete it to generate a new token.`,
+      );
+    }
+    if (tighten) fs.fchmodSync(fd, 0o600);
+    return fs.readFileSync(fd, 'utf8');
+  } finally {
+    fs.closeSync(fd);
+  }
+}
+
+function untrustedTokenFile(path: string): Error {
+  return new Error(
+    `The API token at ${path} is not a regular file you own. Delete it to generate a new token.`,
+  );
 }
 
 /** Read the token `lc serve` wrote. Never creates the file: a client-made token would not match. */
 export function readApiToken(path: string = apiTokenPath()): string {
   let text: string;
   try {
-    text = fs.readFileSync(path, 'utf8');
+    text = readTokenFile(path, false);
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     throw new Error(
@@ -52,6 +87,10 @@ export function readApiToken(path: string = apiTokenPath()): string {
       { cause: error },
     );
   }
+  return parseToken(text, path);
+}
+
+function parseToken(text: string, path: string): string {
   const token = text.trim();
   if (token.length >= 2 * TOKEN_BYTES) return token;
   throw new Error(`The API token file at ${path} is too short. Delete it to generate a new token.`);

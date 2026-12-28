@@ -5,8 +5,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { closeDb, openDb } from '../../src/db/connection.js';
-import { insightShowLines } from '../../src/cli/render.js';
+import { insightShowLines, keyListLines } from '../../src/cli/render.js';
+import { escapeMarkdown } from '../../src/services/markdown.js';
 import { launchErrorLine, outcomeLine } from '../../src/cli/runs/launch-report.js';
+import { creationLines } from '../../src/cli/runs/create-report.js';
 import { seedCase, seedRun } from '../core/insights/fixtures.js';
 import { createInsight } from '../../src/db/insights.js';
 import { makeTempHome, runCli, stripAnsi } from '../helpers/cli-contract.js';
@@ -101,12 +103,17 @@ describe('terminal escape injection', () => {
       const stdout = await cli('runs', 'export', RUN, format);
       expect(stdout.status, stdout.stderr).toBe(0);
       expectInert(stdout.stdout);
-      expect(stdout.stdout).toContain('\\u{001b}[2A\tfine');
+      // Markdown also escapes the bracket, so the visible text differs between the formats.
+      expect(stdout.stdout).toContain(
+        format === 'md' ? '\\u{001b}\\[2A\tfine' : '\\u{001b}[2A\tfine',
+      );
 
       const path = join(home, `export.${format}`);
       const written = await cli('runs', 'export', RUN, format, '--output', path);
       expect(written.status, written.stderr).toBe(0);
-      expect(readFileSync(path, 'utf8')).toContain(HOSTILE);
+      expect(readFileSync(path, 'utf8')).toContain(
+        format === 'md' ? escapeMarkdown(HOSTILE) : HOSTILE,
+      );
     },
   );
 
@@ -136,7 +143,9 @@ describe('terminal escape injection', () => {
     for (const format of ['md', 'txt']) {
       const result = await cli('insights', 'export', 'escape-runs-case', format);
       expect(result.status, result.stderr).toBe(0);
-      expect(result.stdout).toContain('Forza\\u{001b}]52');
+      expect(result.stdout).toContain(
+        format === 'md' ? 'Forza\\u{001b}\\]52' : 'Forza\\u{001b}]52',
+      );
       expectInert(result.stdout);
     }
   });
@@ -179,5 +188,59 @@ describe('terminal escape injection', () => {
       expect(stripAnsi(result.stdout)).toContain('Legge\\u{001b}]52;c;ZXZpbA==');
     }
     expect(dryRun.stdout).toContain('Fatti certi.\\u{001b}]52');
+  });
+});
+
+describe('terminal escape injection in errors and summaries', () => {
+  it('prints an error that quotes hostile input as visible text', async () => {
+    const missingRun = await cli('runs', 'status', `nope${OSC52}`);
+    const missingSource = await cli('corpus', 'build', join(home, `missing${CURSOR_UP}.json`));
+    for (const result of [missingRun, missingSource]) {
+      expect(result.status).toBe(1);
+      expectInert(result.stderr);
+    }
+    expect(missingRun.stderr).toContain('nope\\u{001b}]52;c;ZXZpbA==\\u{0007}');
+    expect(missingSource.stderr).toContain('missing\\u{001b}[2A');
+  });
+
+  it('prints a hostile model from setup as visible text', async () => {
+    const setupHome = makeTempHome('lc-escape-setup-');
+    try {
+      const result = await runCli(
+        ['--yes', 'setup', '--provider', 'mock', '--model', `gpt${CURSOR_UP}\x9b`],
+        { home: setupHome },
+      );
+      const line = result.stdout.split('\n').find((l) => l.includes('Default model set to'));
+      expect(line, result.stdout + result.stderr).toBeDefined();
+      expectInert(line!);
+      expect(line).toContain('gpt\\u{001b}[2A\\u{009b}');
+    } finally {
+      rmSync(setupHome, { recursive: true, force: true });
+    }
+  });
+
+  it('prints a hostile key label and priced model as visible text', () => {
+    const keys = keyListLines([{ provider: 'openai', label: `work${OSC52}`, created_at: 'now' }]);
+    expectInert(keys.join('\n'));
+    const created = creationLines(
+      {
+        id: 'run-1',
+        procedure_id: 'civil_ordinary',
+        n_runs: 1,
+        cost_cap_usd: 5,
+        estimate: {
+          cost_estimate_usd: 1,
+          cost_per_run_usd: 1,
+          n_runs: 1,
+          breakdown: [],
+          priced_model: `gpt${CURSOR_UP}`,
+        },
+      } as unknown as Parameters<typeof creationLines>[0],
+      false,
+    );
+    // The cost block carries the CLI's own colours; only the model line holds outside text.
+    const model = created.find((line) => line.includes('Priced for model'));
+    expectInert(model!);
+    expect(model).toContain('gpt\\u{001b}[2A');
   });
 });

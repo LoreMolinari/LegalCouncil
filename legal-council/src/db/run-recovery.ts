@@ -32,6 +32,19 @@ export function listOrphanCandidates(db: Database.Database): RecoveryCandidate[]
     .all() as RecoveryCandidate[];
 }
 
+/** Running roots with an owner and the cap each counts against the global budget. Read only. */
+export function listOwnedReservations(
+  db: Database.Database,
+): Array<{ id: string; owner_pid: number; cost_cap_usd: number }> {
+  return db
+    .prepare(
+      `SELECT id, owner_pid, cost_cap_usd FROM runs
+       WHERE parent_run_id IS NULL AND status = 'running' AND owner_pid IS NOT NULL
+       ORDER BY id`,
+    )
+    .all() as Array<{ id: string; owner_pid: number; cost_cap_usd: number }>;
+}
+
 /**
  * Recover only the same reservation observed by the caller, preserving completed children.
  * Conservative: only ESRCH proves absence. Invalid PIDs, missing owners, or all other

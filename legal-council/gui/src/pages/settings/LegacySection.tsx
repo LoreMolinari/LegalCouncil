@@ -30,7 +30,9 @@ export default function LegacySection() {
     try {
       resetBrowserData(storage);
       toast.success(t('settings.legacy.resetDone'));
-      // Reload so the store is rebuilt from defaults. The API token is memory-only and is cleared too.
+      // Reload so the store is rebuilt from defaults. The API token is memory-only and the reload
+      // drops it, but the tab's GUI key is not one of the listed entries and stays, so the page
+      // fetches the token again and remains connected.
       window.location.reload();
     } catch {
       setLegacyError(new Error(t('settings.legacy.resetFailed')));

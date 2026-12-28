@@ -8,7 +8,6 @@
 
 import type { Command } from 'commander';
 import process from 'node:process';
-import readline from 'node:readline';
 import type { OutputMode } from '../output.js';
 import { emitEvent, flushNdjson, outputMode, printLines } from '../output.js';
 import { fail } from '../fail.js';
@@ -31,6 +30,9 @@ import {
 } from './http.js';
 import { followRun } from './follow.js';
 import { escapeControl } from '../format.js';
+import { parseRunCountFlag, parseUsdFlag } from '../numeric-flags.js';
+import { warnLocalhostProxy } from '../localhost-warning.js';
+import { capConfirmed, destinationLines } from '../launch-confirm.js';
 import { launchDestinationFor, type LaunchDestination } from '../../services/run-launch.js';
 
 interface StartOpts {
@@ -89,35 +91,6 @@ async function preflightCase(
   }
 }
 
-/** Prompt for the cap. Resolves null when stdin closes or Ctrl+C arrives before an answer. */
-function promptCap(): Promise<string | null> {
-  return new Promise((resolve) => {
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    let answered = false;
-    rl.on('close', () => {
-      if (!answered) resolve(null);
-    });
-    rl.on('SIGINT', () => rl.close());
-    rl.question('Cap: ', (answer) => {
-      answered = true;
-      rl.close();
-      resolve(answer.trim());
-    });
-  });
-}
-
-/** Read the typed cap from stdin and compare it, as an amount, to the expected cap. */
-async function readConfirmedCap(mode: OutputMode, expectedCap: number): Promise<void> {
-  const typedCap = await promptCap();
-  // Compare amounts, not strings: the summary shows the cap with two decimals.
-  if (typedCap === null || !/^\d+(\.\d+)?$/.test(typedCap) || Number(typedCap) !== expectedCap) {
-    printLines(mode, [
-      typedCap === null ? 'No answer. Launch cancelled.' : 'Input did not match. Launch cancelled.',
-    ]);
-    process.exit(1);
-  }
-}
-
 /**
  * Estimate the run and print the interactive confirmation summary. Returns the estimate, the cap
  * the user typed, and the destination shown, which the launch sends back so the server refuses a
@@ -139,7 +112,7 @@ async function confirmLaunch(
       procedure_id: opts.procedure,
       n_runs: nRuns,
     };
-    if (opts.costCap) body.cost_cap_usd = Number(opts.costCap);
+    if (opts.costCap !== undefined) body.cost_cap_usd = parseUsdFlag('--cost-cap', opts.costCap);
     ({ estimate } = await estimateRun(baseUrl, caseId, body, token));
   } catch (err) {
     fail(mode, err);
@@ -154,10 +127,8 @@ async function confirmLaunch(
     `Est. cost:     $${estimate.cost_estimate_usd.toFixed(2)}`,
     `Per run:       $${estimate.cost_per_run_usd.toFixed(2)}`,
     `Suggested cap: $${estimate.suggested_cap_usd.toFixed(2)}`,
-    `Your cap:      ${opts.costCap ? `$${opts.costCap}` : `$${estimate.suggested_cap_usd.toFixed(2)}`}`,
-    `Provider:      ${escapeControl(destination.provider)}`,
-    `Model:         ${escapeControl(destination.model)}`,
-    `Endpoint:      ${escapeControl(destination.baseUrl || '(none, offline mock)')}`,
+    `Your cap:      ${opts.costCap !== undefined ? `$${opts.costCap}` : `$${estimate.suggested_cap_usd.toFixed(2)}`}`,
+    ...destinationLines(destination),
     '',
     'Budgets and spend are estimates, not reconciled provider charges.',
     'Every outcome is a simulation. It is not a court decision and has no legal effect.',
@@ -167,8 +138,9 @@ async function confirmLaunch(
     '',
   ]);
 
+  warnLocalhostProxy(destination.baseUrl);
   const shownCap = opts.costCap ?? estimate.suggested_cap_usd.toFixed(2);
-  await readConfirmedCap(mode, Number(shownCap));
+  if (!(await capConfirmed(mode, Number(shownCap)))) process.exit(1);
   return { estimate, destination, cap: Number(shownCap) };
 }
 
@@ -321,8 +293,14 @@ async function startAction(caseId: string, opts: StartOpts, program: Command): P
 
   const { token, baseUrl } = await verifiedToken(opts.api, mode);
 
-  const nRuns = Number(opts.nRuns);
-  if (!Number.isInteger(nRuns) || nRuns < 1 || nRuns > 10) {
+  let nRuns = 0;
+  try {
+    nRuns = parseRunCountFlag(opts.nRuns);
+    if (opts.costCap !== undefined) parseUsdFlag('--cost-cap', opts.costCap);
+  } catch (err) {
+    fail(mode, err);
+  }
+  if (nRuns < 1 || nRuns > 10) {
     fail(mode, new Error(`--n-runs must be between 1 and 10 (got ${opts.nRuns}).`));
   }
 

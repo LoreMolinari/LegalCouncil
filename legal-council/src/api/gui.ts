@@ -53,13 +53,19 @@ const CONTENT_SECURITY_POLICY = [
 const SECURITY_HEADERS = {
   'X-Frame-Options': 'DENY',
   'Content-Security-Policy': CONTENT_SECURITY_POLICY,
+  'Referrer-Policy': 'no-referrer',
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Resource-Policy': 'same-origin',
 };
 
 /**
  * A new key for the GUI link that `lc serve` prints. The page trades it for the token on every
  * load. Each server process makes its own and keeps it in memory only. It is never derived from
  * the token: a page that once held the key (say, one served by another local user who bound the
- * port while lc serve was stopped) must not get the token from a later process.
+ * port while lc serve was stopped) must not get the token from a later process. `--open` also
+ * writes the link to a private launcher file, which stays on disk but is useless once this process
+ * ends. A new key does not stop a service worker that such a page left behind on a fixed port; see
+ * docs/privacy.md.
  */
 export function newGuiKey(): string {
   return randomBytes(32).toString('hex');

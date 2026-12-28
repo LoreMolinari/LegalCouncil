@@ -13,13 +13,22 @@ export { ChatCompletionError } from './chat-stream.js';
 
 import { calculateCallCost } from './providers/cost.js';
 import { normalizeUsage, presentUsage, type UsageBlock } from './chat-usage.js';
-import { readStreamBody, ChatCompletionError } from './chat-stream.js';
+import {
+  readBoundedText,
+  readCompletionJson,
+  readStreamBody,
+  ChatCompletionError,
+} from './chat-stream.js';
 import { FailedCallCost } from './chat-failed-cost.js';
+import { parseReportedCost } from './reported-cost.js';
+import { redactSecrets } from '../core/redact.js';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 const DEFAULT_TIMEOUT_MS = 10 * 60_000;
 const ERROR_EXCERPT_CHARS = 300;
+/** The most bytes of an error body read to build its excerpt. */
+const MAX_ERROR_BODY_BYTES = 64 * 1024;
 /** Default retries per call, applied to network errors, 429 and 5xx before any body is read. */
 const DEFAULT_MAX_RETRIES = 3;
 /** Default base of the exponential backoff (doubled, with full jitter, each retry). */
@@ -45,7 +54,7 @@ export interface ChatCompletionOptions {
    * also uses it as the provider label in transcripts and cost events.
    */
   label: string;
-  /** Endpoint root, e.g. "http://localhost:4000" or "https://api.openai.com/v1". "/chat/completions" is appended. */
+  /** Endpoint root, e.g. "http://127.0.0.1:4000" or "https://api.openai.com/v1". "/chat/completions" is appended. */
   baseUrl: string;
   model: string;
   /** Sent as a bearer token only when set. A LiteLLM proxy without a master key needs none. */
@@ -201,7 +210,8 @@ export class ChatCompletionClient {
           );
           continue;
         }
-        const detail = (await response.text().catch(() => ''))
+        const read = await readBoundedText(response, MAX_ERROR_BODY_BYTES).catch(() => undefined);
+        const detail = redactSecrets(read?.text ?? '')
           .replace(/\s+/g, ' ')
           .slice(0, ERROR_EXCERPT_CHARS);
         throw new ChatCompletionError(
@@ -274,7 +284,7 @@ export class ChatCompletionClient {
     user: string,
     pricingDate: string,
   ): Promise<ChatCompletionResult> {
-    const body = (await response.json()) as CompletionBody;
+    const body = (await readCompletionJson(response, this.options.label)) as CompletionBody;
     const choice = body.choices?.[0];
     const content = choice?.message?.content;
     if (typeof content !== 'string' || content.trim() === '') {
@@ -331,13 +341,10 @@ export class ChatCompletionClient {
     const normalized = normalizeUsage(usage, content, system, user, this.options);
 
     const cost = calculateCallCost({ modelId: this.options.model, usage: normalized, pricingDate });
-    const header = headers.get('x-litellm-response-cost');
-    const reported = header !== null && header.trim() !== '' ? Number(header) : NaN;
-    const hasReported = Number.isFinite(reported) && reported >= 0;
     return {
       content,
       usage: presentUsage(normalized, usage?.total_tokens),
-      costUsd: hasReported ? reported : cost.totalCost,
+      costUsd: parseReportedCost(headers.get('x-litellm-response-cost')) ?? cost.totalCost,
     };
   }
 

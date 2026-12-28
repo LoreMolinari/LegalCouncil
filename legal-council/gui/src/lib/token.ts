@@ -68,7 +68,9 @@ export async function readDevToken(
       headers: { accept: 'application/json', 'content-type': 'application/json' },
       body: JSON.stringify({ key }),
     });
-    if (res.status === 403) forgetGuiKey(page);
+    // A 4xx means this key will never work (refused, stale or malformed): drop it, so later loads
+    // stop sending it. A 5xx or a network error may pass, so the key is kept for those.
+    if (res.status >= 400 && res.status < 500) forgetGuiKey(page);
     if (!res.ok) return null;
     const body = (await res.json()) as { token?: unknown };
     return extractApiToken(typeof body.token === 'string' ? body.token : '');

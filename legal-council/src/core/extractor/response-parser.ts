@@ -135,7 +135,7 @@ function validateDraftSections(root: Record<string, unknown>): void {
 /** Parse the AI model's JSON response into a DossierDraft (no side attribution yet). */
 export function parseAiResponse(raw: string, ctx: AiExtractionContext): DossierDraft {
   let cleaned = raw.trim();
-  const fenceMatch = cleaned.match(/^```(?:json)?\s*\n([\s\S]*?)\n```\s*$/);
+  const fenceMatch = cleaned.match(/^```(?:json)?[^\S\n]*\n([\s\S]*?)\n```\s*$/);
   if (fenceMatch) cleaned = fenceMatch[1].trim();
 
   const jsonStart = cleaned.indexOf('{');

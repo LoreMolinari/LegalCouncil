@@ -11,6 +11,7 @@
  */
 
 import { emitEvent, type OutputMode } from './output.js';
+import { escapeControl } from './format.js';
 import { closeDb } from '../db/connection.js';
 import { ServiceError } from '../services/errors.js';
 
@@ -22,14 +23,16 @@ import { ServiceError } from '../services/errors.js';
  * @param err — the caught error (ServiceError, Error, or any value)
  */
 export function fail(mode: OutputMode, err: unknown): never {
+  // Messages can quote untrusted input, such as a file name or a run id, so the terminal copy is
+  // escaped. The NDJSON event keeps the raw text; JSON encoding already makes it inert.
   if (err instanceof ServiceError) {
-    console.error(err.message);
+    console.error(escapeControl(err.message));
     emitEvent(mode, 'cli_error', { error: err.message, kind: err.code });
   } else if (err instanceof Error) {
-    console.error(`Error: ${err.message}`);
+    console.error(`Error: ${escapeControl(err.message)}`);
     emitEvent(mode, 'cli_error', { error: err.message });
   } else {
-    console.error(`Error: ${String(err)}`);
+    console.error(`Error: ${escapeControl(String(err))}`);
     emitEvent(mode, 'cli_error', { error: String(err) });
   }
   closeDb();

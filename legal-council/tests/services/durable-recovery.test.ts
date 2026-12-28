@@ -5,13 +5,16 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { applyMigrations } from '../../src/db/migrations.js';
 import { applyDurableSchema } from '../../src/db/durable-schema.js';
+import { eraseCase } from '../../src/db/case-erasure.js';
+import { hasRunningRun } from '../../src/db/runs.js';
+import { reopenCaseDossier } from '../../src/services/dossier.js';
 import {
   markDurableOrphaned,
   observeDurableRecovery,
 } from '../../src/db/legacy-durable-recovery.js';
 import { listOrphanCandidates, markOrphaned } from '../../src/db/run-recovery.js';
 import { LaunchRegistry } from '../../src/services/launch-registry.js';
-import { recoverOrphanedRuns } from '../../src/services/run-recovery.js';
+import { recoverOrphanedRuns, retainedReservations } from '../../src/services/run-recovery.js';
 
 const dead = () =>
   vi.spyOn(process, 'kill').mockImplementation(() => {
@@ -214,5 +217,69 @@ describe('durable-aware recovery', () => {
       first.close();
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it('erases a recovered case without touching the children it preserved', () => {
+    setup(db);
+    start(db);
+    dead();
+    expect(recover(db)).toBe(1);
+    const childStatus = () => db.prepare("SELECT status FROM runs WHERE id = 'c2'").pluck().get();
+    expect(childStatus()).toBe('running');
+
+    // Not while the claim is still active, or while the root itself runs.
+    db.exec('UPDATE durable_roots SET quiesced = 0');
+    expect(eraseCase(db, 'case')).toBe('active');
+    db.exec(
+      "UPDATE durable_roots SET quiesced = 1; UPDATE runs SET status = 'running' WHERE id = 'root'",
+    );
+    expect(eraseCase(db, 'case')).toBe('active');
+    db.exec("UPDATE runs SET status = 'errored' WHERE id = 'root'");
+    expect(childStatus()).toBe('running');
+
+    expect(eraseCase(db, 'case')).toBe('erased');
+    expect(db.prepare("SELECT COUNT(*) FROM runs WHERE case_id = 'case'").pluck().get()).toBe(0);
+  });
+
+  it('does not count the children it preserved as running simulations of the case', () => {
+    setup(db);
+    start(db);
+    expect(hasRunningRun(db, 'case')).toBe(true);
+    db.exec("INSERT INTO dossier (id, case_id, finalized) VALUES ('d', 'case', 1)");
+    expect(() => reopenCaseDossier(db, 'case')).toThrow(/is running/);
+    dead();
+    expect(recover(db)).toBe(1);
+    expect(hasRunningRun(db, 'case')).toBe(false);
+    expect(reopenCaseDossier(db, 'case').finalized).toBe(false);
+  });
+
+  it('still refuses a running child whose root has no durable record', () => {
+    setup(db);
+    db.exec(`UPDATE runs SET status = 'errored' WHERE id = 'root';
+      INSERT INTO runs (id, case_id, parent_run_id, status) VALUES ('c2', 'case', 'root', 'running')`);
+    expect(eraseCase(db, 'case')).toBe('active');
+  });
+
+  it('names the runs whose reservation outlived their owner, without changing them', () => {
+    setup(db);
+    start(db);
+    // A claim that names another owner cannot be proved dead, so recovery keeps the cap.
+    db.exec('UPDATE durable_roots SET owner_pid = 1');
+    db.exec(`INSERT INTO runs (id, case_id, status, owner_pid, cost_cap_usd)
+      VALUES ('other', 'case', 'running', 999998, 3)`);
+    db.exec("INSERT INTO durable_roots VALUES ('other', '{}', 0, 1, 'old', 1, 0)");
+    const before = db.prepare('SELECT * FROM runs ORDER BY id').all();
+    dead();
+    expect(recover(db)).toBe(0);
+    const registry = new LaunchRegistry();
+    expect(retainedReservations(db, registry)).toEqual([
+      { run_id: 'other', cost_cap_usd: 3 },
+      { run_id: 'root', cost_cap_usd: 5 },
+    ]);
+    vi.spyOn(registry, 'has').mockImplementation((id) => id === 'other');
+    expect(retainedReservations(db, registry)).toEqual([{ run_id: 'root', cost_cap_usd: 5 }]);
+    vi.mocked(process.kill).mockImplementation(() => true);
+    expect(retainedReservations(db, new LaunchRegistry())).toEqual([]);
+    expect(db.prepare('SELECT * FROM runs ORDER BY id').all()).toEqual(before);
   });
 });

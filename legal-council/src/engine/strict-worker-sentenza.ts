@@ -57,7 +57,7 @@ function headingMatch(content: string, pattern: RegExp, legacy: boolean): RegExp
   if (legacy) return original.exec(content);
   const markup = String.raw`(?:\*{1,2}|_{1,2})?`;
   const line = new RegExp(
-    String.raw`^[ \t]*(?:#{1,6}[ \t]+)?${markup}${heading}[ \t]*(?::${markup}|${markup}(?::|[ \t]*\r?$))[ \t]*`,
+    String.raw`^[ \t]*(?:#{1,6}[ \t]+)?${markup}${heading}[ \t]*(?::${markup}|${markup}:|(?:\*{1,2}|_{1,2})[ \t]*\r?$|\r?$)[ \t]*`,
     'im',
   );
   return line.exec(content) ?? original.exec(content);

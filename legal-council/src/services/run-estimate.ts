@@ -12,8 +12,15 @@ import { estimateCost } from '../engine/cost-estimation.js';
 import { deriveAxesFromDossier } from '../engine/axis-derivation.js';
 import { readConfig } from './settings.js';
 import { ServiceError } from './errors.js';
-import { MAX_COST_CAP_USD, findProcedure, validateSetup, type RunSetup } from './run-setup.js';
-import { runOutputTokens } from './run-providers.js';
+import { parseStoredAxes, parseStoredProfile } from './stored-json.js';
+import {
+  MAX_COST_CAP_USD,
+  findProcedure,
+  resolveLaunchCap,
+  validateSetup,
+  type RunSetup,
+} from './run-setup.js';
+import { assertPricedProxyModel, runOutputTokens } from './run-providers.js';
 import {
   boundStrictV2Pricing,
   estimateStrictV2ProxyPricing,
@@ -138,10 +145,11 @@ export function requireFinalizedDossier(db: Database.Database, caseId: string) {
 }
 
 /** Validate a setup and estimate it, loading the procedure and dossier once. */
-function prepareSetup(db: Database.Database, caseId: string, setup: RunSetup) {
+/** A stored setup keeps the axis text it was created with; new setups get the text limits. */
+function prepareSetup(db: Database.Database, caseId: string, setup: RunSetup, stored = false) {
   const case_ = getCaseById(db, caseId);
   if (!case_) throw new ServiceError('not_found', `Case not found: ${caseId}`);
-  const profile = validateSetup(setup);
+  const profile = validateSetup(setup, stored);
   const procedure = findProcedure(setup.procedureId);
   if (procedure.type !== case_.procedure_type) {
     throw new ServiceError(
@@ -155,6 +163,7 @@ function prepareSetup(db: Database.Database, caseId: string, setup: RunSetup) {
   const settings = readConfig(db);
   const provider = settings.default_provider.value;
   const model = provider === 'mock' ? 'mock' : settings.default_model.value.trim();
+  assertPricedProxyModel(provider, model);
   const window = strictLaunchWindow(provider, model, {
     nRuns: setup.nRuns,
     actorsPerTurn: procedure.roles.length,
@@ -187,18 +196,27 @@ export function estimateRun(db: Database.Database, caseId: string, setup: RunSet
   return prepareSetup(db, caseId, setup).estimate;
 }
 
-export function estimatePendingRun(db: Database.Database, runId: string): RunEstimate {
+export function estimatePendingRun(
+  db: Database.Database,
+  runId: string,
+  capUsd?: number,
+): RunEstimate {
   const run = getRunById(db, runId);
   if (!run) throw new ServiceError('not_found', `Run not found: ${runId}`);
   if (run.parent_run_id !== null || run.status !== 'pending')
     throw new ServiceError('conflict', 'Only a pending root run can be estimated');
-  return estimateRun(db, run.case_id, {
-    procedureId: run.procedure_id,
-    nRuns: run.n_runs,
-    profile: JSON.parse(run.profile_json || '{}') as RunSetup['profile'],
-    axes: JSON.parse(run.axes_json) as RunSetup['axes'],
-    capUsd: run.cost_cap_usd,
-  });
+  return prepareSetup(
+    db,
+    run.case_id,
+    {
+      procedureId: run.procedure_id,
+      nRuns: run.n_runs,
+      profile: parseStoredProfile(runId, run.profile_json),
+      axes: parseStoredAxes(runId, run.axes_json),
+      capUsd: resolveLaunchCap(runId, run.cost_cap_usd, capUsd),
+    },
+    true,
+  ).estimate;
 }
 
 /** Create a pending run. Also returns the estimate it was created with and the cap it stored. */

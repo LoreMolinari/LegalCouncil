@@ -17,6 +17,7 @@ import {
 } from '../../src/services/dossier.js';
 import { deleteDocumentRecord, updateDocumentRecord } from '../../src/services/documents.js';
 import { setConfigValue } from '../../src/services/settings.js';
+import { setAppState } from '../../src/db/app-state.js';
 import * as uploads from '../../src/services/document-uploads.js';
 
 let db: Database.Database;
@@ -91,6 +92,7 @@ function startPausedAiDraft(caseId: string) {
     providerDisclosureConfirmed: true,
     expectedProvider: 'openai',
     expectedBaseUrl: 'https://api.openai.com/v1',
+    expectedModel: 'test-model',
   });
   return { ...gate, drafting };
 }
@@ -140,6 +142,7 @@ it.each([
       providerDisclosureConfirmed: true,
       expectedProvider: 'openai',
       expectedBaseUrl: 'https://api.openai.com/v1',
+      expectedModel: 'test-model',
     }),
   ).rejects.toMatchObject({ code: 'precondition' });
   expect(getDossierView(db, caseId)).toEqual(before);
@@ -181,8 +184,30 @@ describe('dossier drafting races', () => {
         providerDisclosureConfirmed: true,
         expectedProvider: 'litellm',
         expectedBaseUrl: 'https://old-proxy.example/v1',
+        expectedModel: 'test-model',
       }),
     ).rejects.toMatchObject({ code: 'consent_required' });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(getDossierView(db, caseId).facts).toBe('Reviewed facts.');
+  });
+
+  it('refuses a stored proxy URL with a fragment before sending document text', async () => {
+    const caseId = 'dossier-stored-url-fragment';
+    await createDraftableCase(caseId);
+    setConfigValue(db, 'default_provider', 'litellm');
+    setConfigValue(db, 'default_model', 'test-model');
+    // Stored directly, as an earlier build could have stored it.
+    setAppState(db, 'config.litellm_base_url', 'http://127.0.0.1:4000/admin/x#');
+    const fetch = vi.spyOn(globalThis, 'fetch');
+
+    await expect(
+      draftDossierWithAi(db, caseId, {
+        providerDisclosureConfirmed: true,
+        expectedProvider: 'litellm',
+        expectedBaseUrl: 'http://127.0.0.1:4000/admin/x#',
+        expectedModel: 'test-model',
+      }),
+    ).rejects.toMatchObject({ code: 'validation' });
     expect(fetch).not.toHaveBeenCalled();
     expect(getDossierView(db, caseId).facts).toBe('Reviewed facts.');
   });
@@ -338,6 +363,7 @@ describe('AI drafting containment', () => {
         providerDisclosureConfirmed: true,
         expectedProvider: 'mock',
         expectedBaseUrl: '',
+        expectedModel: 'mock',
       }),
     ).resolves.toMatchObject({ facts: 'Evidence text for the dossier.' });
   });
@@ -359,6 +385,7 @@ describe('AI drafting containment', () => {
         providerDisclosureConfirmed: true,
         expectedProvider: 'openai',
         expectedBaseUrl: 'https://api.openai.com/v1',
+        expectedModel: 'test-model',
       }),
     ).rejects.toMatchObject({
       code: 'validation',
@@ -397,10 +424,99 @@ describe('AI drafting containment', () => {
           providerDisclosureConfirmed: true,
           expectedProvider: 'openai',
           expectedBaseUrl: 'https://api.openai.com/v1',
+          expectedModel: 'test-model',
         }),
       ).rejects.toMatchObject({ code: 'validation' });
       expect(fetch).not.toHaveBeenCalled();
       expect(getDossierView(db, caseId).facts).toBe('Reviewed facts.');
     },
   );
+});
+
+describe('AI drafting model binding', () => {
+  it('refuses a draft confirmed for another model than the effective one', async () => {
+    const caseId = 'dossier-ai-model-override';
+    await createDraftableCase(caseId);
+    setConfigValue(db, 'default_provider', 'openai');
+    setConfigValue(db, 'default_model', 'test-model');
+    vi.stubEnv('LEGAL_COUNCIL_MODEL', 'override-model');
+    vi.stubEnv('OPENAI_API_KEY', 'sk-test');
+    const fetch = vi.spyOn(globalThis, 'fetch');
+
+    await expect(
+      draftDossierWithAi(db, caseId, {
+        providerDisclosureConfirmed: true,
+        expectedProvider: 'openai',
+        expectedBaseUrl: 'https://api.openai.com/v1',
+      }),
+    ).rejects.toMatchObject({
+      code: 'consent_required',
+      message: expect.stringContaining('model override-model'),
+    });
+    await expect(
+      draftDossierWithAi(db, caseId, {
+        providerDisclosureConfirmed: true,
+        expectedProvider: 'openai',
+        expectedBaseUrl: 'https://api.openai.com/v1',
+        expectedModel: 'test-model',
+      }),
+    ).rejects.toMatchObject({ code: 'consent_required' });
+    expect(fetch).not.toHaveBeenCalled();
+    expect(getDossierView(db, caseId).facts).toBe('Reviewed facts.');
+  });
+
+  it('calls the effective model when the confirmation names it', async () => {
+    const caseId = 'dossier-ai-model-bound';
+    await createDraftableCase(caseId);
+    setConfigValue(db, 'default_provider', 'openai');
+    setConfigValue(db, 'default_model', 'test-model');
+    vi.stubEnv('LEGAL_COUNCIL_MODEL', 'override-model');
+    vi.stubEnv('OPENAI_API_KEY', 'sk-test');
+    const extraction = JSON.stringify({
+      parties: [],
+      facts: [{ id: 'f1', statement: 'AI draft fact.', sources: [0], confidence: 'high' }],
+      issues: [],
+      timeline: [],
+      evidence: [],
+      lawReferences: [],
+    });
+    const fetch = vi
+      .spyOn(globalThis, 'fetch')
+      .mockResolvedValue(Response.json({ choices: [{ message: { content: extraction } }] }));
+
+    await draftDossierWithAi(db, caseId, {
+      providerDisclosureConfirmed: true,
+      expectedProvider: 'openai',
+      expectedBaseUrl: 'https://api.openai.com/v1',
+      expectedModel: 'override-model',
+    });
+    const body = JSON.parse(String(fetch.mock.calls[0][1]?.body)) as { model: string };
+    expect(body.model).toBe('override-model');
+  });
+});
+
+describe('concurrent AI drafts', () => {
+  it('refuses a second AI draft of the same case while one is running, then allows it again', async () => {
+    const caseId = 'dossier-ai-concurrent';
+    await createDraftableCase(caseId);
+    const { requestStarted, continueResponse, drafting } = startPausedAiDraft(caseId);
+    await requestStarted;
+    const options = {
+      providerDisclosureConfirmed: true,
+      expectedProvider: 'openai',
+      expectedBaseUrl: 'https://api.openai.com/v1',
+      expectedModel: 'test-model',
+    };
+
+    await expect(draftDossierWithAi(db, caseId, options)).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    continueResponse();
+    await expect(drafting).resolves.toMatchObject({ facts: 'AI draft fact.' });
+
+    await expect(draftDossierWithAi(db, caseId, options)).resolves.toMatchObject({
+      facts: 'AI draft fact.',
+    });
+  });
 });

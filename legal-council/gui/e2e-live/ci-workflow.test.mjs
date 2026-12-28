@@ -36,6 +36,15 @@ test('every action is pinned to a full commit SHA', () => {
   for (const ref of uses) assert.match(ref, /^[^@\s]+@[0-9a-f]{40}$/, `${ref} is not SHA-pinned`);
 });
 
+// No job pushes, so no checkout leaves the job token where install scripts and tests can read it.
+test('every checkout drops the job token', () => {
+  const checkouts = Object.values(workflow.jobs).flatMap((job) =>
+    job.steps.filter((step) => step.uses?.startsWith('actions/checkout@')),
+  );
+  assert.ok(checkouts.length > 0, 'the workflow checks out the repository');
+  for (const step of checkouts) assert.equal(step.with?.['persist-credentials'], false);
+});
+
 // npm before 11.16.0 ignores strict-allow-scripts and runs unreviewed install scripts. The
 // version is exact so every CI run installs the same, reviewed npm.
 function installsSafeNpm(step) {

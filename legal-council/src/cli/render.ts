@@ -9,6 +9,7 @@
 
 import type { Run, Transcript } from '../db/types.js';
 import { EXPORT_FORMATS } from '../types/domain.js';
+import { escapeMarkdown } from '../services/markdown.js';
 import type { InsightView } from '../services/workspace.js';
 import { formatDate, shortenId } from './utils.js';
 import { escapeControl, formatTranscript, toJson } from './format.js';
@@ -157,10 +158,11 @@ export function runExportContent(
     );
   }
   if (format === 'md' || format === 'markdown') {
-    let content = `# Run ${runId}\n\n> ${RUN_EXPORT_DISCLAIMER}\n\n**Case:** ${run.case_id}\n**Procedure:** ${run.procedure_id}\n**Status:** ${run.status}\n\n## Transcript\n\n`;
+    const md = escapeMarkdown;
+    let content = `# Run ${md(runId)}\n\n> ${RUN_EXPORT_DISCLAIMER}\n\n**Case:** ${md(run.case_id)}\n**Procedure:** ${md(run.procedure_id)}\n**Status:** ${md(run.status)}\n\n## Transcript\n\n`;
     for (const entry of transcripts) {
       const label = entry.act_type === 'ruling' ? ' — sentenza simulata' : '';
-      content += `### ${entry.actor} [${entry.act_type}]${label}\n\n${entry.content}\n\n`;
+      content += `### ${md(entry.actor)} [${md(entry.act_type)}]${label}\n\n${md(entry.content)}\n\n`;
     }
     return content;
   }
@@ -273,11 +275,12 @@ export function insightExportContent(
 ): string | null {
   if (format === 'json') return toJson(insightDocument(caseId, view), 2);
   if (format === 'md' || format === 'markdown') {
-    let content = `# Insights — Case ${caseId}\n\n**Generated:** ${view.generated_at}\n**Runs:** ${view.run_ids.length}\n\n`;
+    const md = escapeMarkdown;
+    let content = `# Insights — Case ${md(caseId)}\n\n**Generated:** ${md(view.generated_at)}\n**Runs:** ${view.run_ids.length}\n\n`;
     if (isPresent(view.strengths))
-      content += `## Strengths\n\n${renderStoredItems(view.strengths)}\n\n`;
+      content += `## Strengths\n\n${md(renderStoredItems(view.strengths))}\n\n`;
     if (isPresent(view.weaknesses))
-      content += `## Weaknesses\n\n${renderStoredItems(view.weaknesses)}\n\n`;
+      content += `## Weaknesses\n\n${md(renderStoredItems(view.weaknesses))}\n\n`;
     return content;
   }
   if (format === 'txt' || format === 'text') {
@@ -364,7 +367,7 @@ export function keyListLines(
   const lines = ['┌ Configured API Keys ───────────────────────────────────', ''];
   for (const key of keys) {
     lines.push(
-      `  ${key.provider.padEnd(12)} ${(key.label || '(no label)').padEnd(20)} ${key.created_at}`,
+      `  ${key.provider.padEnd(12)} ${escapeControl(key.label || '(no label)').padEnd(20)} ${key.created_at}`,
     );
   }
   lines.push(`\nTotal: ${keys.length} provider(s)`);

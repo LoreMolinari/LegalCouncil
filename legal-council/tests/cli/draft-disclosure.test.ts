@@ -55,7 +55,7 @@ describe('CLI AI drafting disclosure', () => {
       },
     });
     expect(result.status).not.toBe(0);
-    expect(result.stderr).toContain('the LiteLLM proxy at https://proxy.example/v1.');
+    expect(result.stderr).toContain('the LiteLLM proxy at https://proxy.example/v1 with model');
   });
 
   it.each([
@@ -66,6 +66,16 @@ describe('CLI AI drafting disclosure', () => {
       options: ['--confirm-provider-disclosure', '--expected-provider', 'mock'],
     },
     { missing: 'provider', options: ['--confirm-provider-disclosure', '--expected-base-url', ''] },
+    {
+      missing: 'model',
+      options: [
+        '--confirm-provider-disclosure',
+        '--expected-provider',
+        'mock',
+        '--expected-base-url',
+        '',
+      ],
+    },
     {
       missing: 'disclosure confirmation',
       options: ['--expected-provider', 'mock', '--expected-base-url', ''],
@@ -81,6 +91,7 @@ describe('CLI AI drafting disclosure', () => {
       expect(result.stderr).toContain('offline mock provider');
       expect(result.stderr).toContain('--expected-provider');
       expect(result.stderr).toContain('--expected-base-url');
+      expect(result.stderr).toContain('--expected-model');
     },
     20_000,
   );
@@ -123,10 +134,32 @@ describe('CLI AI drafting disclosure', () => {
         provider,
         '--expected-base-url',
         baseUrl,
+        '--expected-model',
+        'mock',
       );
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain('destination changed');
     }
+  });
+
+  it('discloses the model and refuses a draft confirmed for another model', async () => {
+    const disclosed = await cli('cases', 'draft-dossier', caseId, '--ai');
+    expect(disclosed.stderr).toContain('offline mock provider (no network) with model mock');
+    const result = await cli(
+      'cases',
+      'draft-dossier',
+      caseId,
+      '--ai',
+      '--confirm-provider-disclosure',
+      '--expected-provider',
+      'mock',
+      '--expected-base-url',
+      '',
+      '--expected-model',
+      'gpt-other',
+    );
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain('destination changed');
   });
 
   it('drafts when the confirmed offline destination matches', async () => {
@@ -140,6 +173,8 @@ describe('CLI AI drafting disclosure', () => {
       'mock',
       '--expected-base-url',
       '',
+      '--expected-model',
+      'mock',
     );
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain('Evidence text');

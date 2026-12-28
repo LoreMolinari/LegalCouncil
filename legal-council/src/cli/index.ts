@@ -57,7 +57,9 @@ import { registerServeCommands } from './serve.js';
 import { registerRoomCommands } from './room/index.js';
 import { showDisclaimer, markDisclaimerShown, needsDisclaimerShow } from './disclaimer.js';
 import { emitEvent, flushNdjson, outputMode, printDocument, printLines } from './output.js';
+import { escapeControl } from './format.js';
 import { fail } from './fail.js';
+import { warnLocalhostProxy } from './localhost-warning.js';
 import { VERSION } from '../version.js';
 
 // ─── Program Setup ───────────────────────────────────────────────────────────
@@ -99,11 +101,11 @@ program
     'openai',
   )
   .option(
-    '--key <key>',
-    'API key, a path to a key file, env:VAR_NAME, or keychain: to reuse the key already stored for the provider',
+    '--key <source>',
+    'Where the API key comes from: env:VAR_NAME, a path to a key file, or keychain: to reuse the key already stored for the provider',
   )
   .option('--model <model>', 'Model used for runs (for litellm: the model name on the proxy)')
-  .option('--base-url <url>', 'LiteLLM proxy URL, e.g. http://localhost:4000 (litellm only)')
+  .option('--base-url <url>', 'LiteLLM proxy URL, e.g. http://127.0.0.1:4000 (litellm only)')
   .action(
     async (options: { provider?: string; key?: string; model?: string; baseUrl?: string }) => {
       const mode = outputMode(program);
@@ -156,12 +158,17 @@ program
         setConfigValue(db, 'default_provider', provider);
         if (options.model) {
           setConfigValue(db, 'default_model', options.model);
-          say(`  Default model set to: ${options.model}`);
+          say(`  Default model set to: ${escapeControl(options.model)}`);
         }
         if (options.baseUrl) {
           setConfigValue(db, 'litellm_base_url', options.baseUrl);
-          say(`  LiteLLM proxy URL set to: ${options.baseUrl}`);
+          say(`  LiteLLM proxy URL set to: ${escapeControl(options.baseUrl)}`);
+          warnLocalhostProxy(options.baseUrl);
         }
+        // A stored address or an environment override is the one a launch will use.
+        const effectiveUrl = readConfig(db).litellm_base_url.value;
+        if (provider === 'litellm' && effectiveUrl !== options.baseUrl?.trim())
+          warnLocalhostProxy(effectiveUrl);
       } catch (err) {
         fail(mode, err);
       } finally {

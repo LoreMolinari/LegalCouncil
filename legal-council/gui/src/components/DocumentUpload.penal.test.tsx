@@ -33,7 +33,7 @@ beforeEach(async () => {
   vi.clearAllMocks();
   await i18n.changeLanguage('en');
   vi.mocked(api.listDocuments).mockResolvedValue([prosecution]);
-  vi.mocked(api.uploadDocumentRaw).mockResolvedValue(prosecution);
+  vi.mocked(api.uploadDocumentRaw).mockResolvedValue({ ...prosecution, warnings: [] });
   vi.mocked(api.updateDocument).mockResolvedValue(prosecution);
 });
 

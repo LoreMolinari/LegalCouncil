@@ -4,11 +4,21 @@
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { readApiToken } from '../../src/api/auth.js';
+import { ensureApiToken, readApiToken } from '../../src/api/auth.js';
 import { REPO_ROOT } from '../helpers/cli-contract.js';
 
 const AUTH_MODULE = pathToFileURL(join(REPO_ROOT, 'dist/api/auth.js')).href;
@@ -58,5 +68,33 @@ describe('API token file', () => {
     const path = join(dir, 'api-token');
     expect(() => readApiToken(path)).toThrow(/lc serve/);
     expect(existsSync(path)).toBe(false);
+  });
+
+  it('refuses a token file that is a link, and leaves its target alone', () => {
+    const target = join(dir, 'known.txt');
+    const path = join(dir, 'api-token');
+    writeFileSync(target, 'a'.repeat(64));
+    chmodSync(target, 0o644);
+    symlinkSync(target, path);
+    expect(() => ensureApiToken(path)).toThrow(/regular file/);
+    expect(() => readApiToken(path)).toThrow(/regular file/);
+    expect(statSync(target).mode & 0o777).toBe(0o644);
+  });
+
+  it('refuses a token path that is not a file or is far too large', () => {
+    const folder = join(dir, 'folder-token');
+    mkdirSync(folder);
+    expect(() => ensureApiToken(folder)).toThrow(/regular file/);
+    const large = join(dir, 'large-token');
+    writeFileSync(large, 'a'.repeat(100_000));
+    expect(() => readApiToken(large)).toThrow(/too large/);
+  });
+
+  it('tightens an existing token file that other users could read', () => {
+    const path = join(dir, 'api-token');
+    writeFileSync(path, 'b'.repeat(64));
+    chmodSync(path, 0o644);
+    expect(ensureApiToken(path)).toBe('b'.repeat(64));
+    expect(statSync(path).mode & 0o777).toBe(0o600);
   });
 });

@@ -109,7 +109,36 @@ describe('validateLaunch refuses before any write', () => {
     const id = pendingRun();
     await expect(
       validateLaunch(db, id, { registry, provider: fakeModel(), capUsd: -5 }, noLog),
-    ).rejects.toThrow(/no valid cost cap/);
+    ).rejects.toThrow(/cost_cap_usd must be a positive number/);
+    expect(getRunById(db, id)?.status).toBe('pending');
+    expect(childCount(id)).toBe(0);
+  });
+
+  it('a stored run with axes an earlier build accepted still launches if they are well formed', async () => {
+    const id = pendingRun();
+    const axes = JSON.parse(getRunById(db, id)!.axes_json) as Array<Record<string, unknown>>;
+    axes[0].prompt_fragment = 'x'.repeat(5_000);
+    db.prepare('UPDATE runs SET axes_json = ? WHERE id = ?').run(JSON.stringify(axes), id);
+    expect(coordinator.estimatePendingRun(db, id).cost_estimate_usd).toBeGreaterThan(0);
+    const launch = await validateLaunch(db, id, { registry, provider: fakeModel() }, noLog);
+    expect(launch.axes).toEqual(axes);
+  });
+
+  it('a stored run with malformed axes is refused with a clear message and stays pending', async () => {
+    const id = pendingRun();
+    const axes = JSON.parse(getRunById(db, id)!.axes_json) as Array<Record<string, unknown>>;
+    db.prepare('UPDATE runs SET axes_json = ? WHERE id = ?').run(
+      JSON.stringify([axes[0], { ...axes[0] }]),
+      id,
+    );
+    const refusal = expect.objectContaining({
+      code: 'precondition',
+      message: expect.stringMatching(/axes\[1\].*may be damaged/),
+    });
+    expect(() => coordinator.estimatePendingRun(db, id)).toThrow(refusal);
+    await expect(
+      validateLaunch(db, id, { registry, provider: fakeModel() }, noLog),
+    ).rejects.toThrow(refusal);
     expect(getRunById(db, id)?.status).toBe('pending');
     expect(childCount(id)).toBe(0);
   });

@@ -9,7 +9,8 @@ const NO_NESTED_WORKERS =
   "require('node:module').syncBuiltinESMExports();";
 
 function receiveJob(job) {
-  const { source, workerData, bytes, memoryLimit, pollMs, label, maxTextChars, maxErrorChars } = job;
+  const { source, workerData, workerExecArgv, bytes, memoryLimit, pollMs, label, maxTextChars,
+          maxErrorChars } = job;
   const data = new Uint8Array(bytes);
   let received = 0;
   process.stdin.on('end', () => process.exit(1));
@@ -32,7 +33,8 @@ function receiveJob(job) {
       // Exiting this single-job process also stops its worker, even if the worker is still busy.
       const body = Buffer.from(result.ok ? result.text : result.message, 'utf16le');
       const header = Buffer.alloc(9);
-      header[0] = result.ok ? 1 : 0;
+      // 0 is a failure, 1 text, 2 text of which some may be invisible.
+      header[0] = result.ok ? (result.possiblyInvisible ? 2 : 1) : 0;
       header.writeUInt32LE(result.pageCount ?? 0xffffffff, 1);
       header.writeUInt32LE(body.length, 5);
       process.stdout.write(header);
@@ -41,6 +43,7 @@ function receiveJob(job) {
     const fail = (message) => reply({ ok: false, message: message.slice(0, maxErrorChars) });
     const worker = new Worker(NO_NESTED_WORKERS + source, {
       eval: true,
+      execArgv: workerExecArgv,
       workerData: { ...workerData, data },
       transferList: [data.buffer],
       resourceLimits: { maxOldGenerationSizeMb: memoryLimit / (1024 * 1024) },
@@ -68,7 +71,8 @@ function receiveJob(job) {
                result.text.length <= maxTextChars &&
                (result.pageCount === undefined ||
                 (Number.isInteger(result.pageCount) && result.pageCount >= 0 && result.pageCount < 0xffffffff))) {
-        reply({ ok: true, text: result.text, pageCount: result.pageCount });
+        const { text, pageCount } = result;
+        reply({ ok: true, text, pageCount, possiblyInvisible: result.possiblyInvisible === true });
       } else fail(label + ' extraction returned an invalid result');
     });
     worker.once('error', (err) => fail(err.message));

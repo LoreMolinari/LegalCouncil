@@ -1,6 +1,7 @@
 import type Database from 'better-sqlite3';
 import { assertWithinGlobalBudget } from './global-budget-check.js';
 import { assertStrictV2Transaction } from './strict-v2-connection.js';
+import { strictV2ReservationReleased } from './strict-v2-root-event.js';
 
 interface Reservation {
   budgetUsd: number;
@@ -37,6 +38,9 @@ export function reserveStrictV2ResumeCap(
     !positiveAmount(budgetUsd)
   )
     throw new Error('Invalid strict v2 reservation');
+  // A released root already counts its full cap as spent; it must never run again.
+  if (strictV2ReservationReleased(db, rootId))
+    throw new Error('Strict v2 reservation was released');
 
   const root = db
     .prepare(

@@ -2,9 +2,13 @@
 
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { runExtractionWorker } from '../../../src/core/extractor/extraction-worker.js';
+import {
+  packagesDirOf,
+  runExtractionWorker,
+} from '../../../src/core/extractor/extraction-worker.js';
 
 let directory: string;
 let secret: string;
@@ -18,7 +22,7 @@ beforeAll(() => {
 afterAll(() => rmSync(directory, { recursive: true, force: true }));
 
 /** Runs `body` where the parser runs; `attempt(name, fn)` records what `fn` gave or its error. */
-async function insideParser(body: string): Promise<Record<string, string>> {
+async function insideParser(body: string, packagesDir?: string): Promise<Record<string, string>> {
   const { text } = await runExtractionWorker({
     source: `
       const { parentPort, workerData } = require('node:worker_threads');
@@ -29,7 +33,8 @@ async function insideParser(body: string): Promise<Record<string, string>> {
       };
       (async () => { ${body} })().then(() =>
         parentPort.postMessage({ ok: true, text: JSON.stringify(results) }));`,
-    workerData: { secret },
+    workerData: { secret, serverFile: join(process.cwd(), 'package.json') },
+    packagesDir,
     data: new Uint8Array([1]),
     timeoutMs: 20_000,
     label: 'TEST',
@@ -65,4 +70,25 @@ it('does not let the parser start a nested worker that grants itself file access
     await attempt('builtin', () => escape(process.getBuiltinModule('worker_threads').Worker));
   `);
   expect(results).toEqual({ require: 'TypeError', import: 'TypeError', builtin: 'TypeError' });
+});
+
+it('does not give the parser thread permission to start workers', async () => {
+  const results = await insideParser(
+    `await attempt('worker', () => process.permission.has('worker'));`,
+  );
+  expect(results).toEqual({ worker: 'allowed: false' });
+});
+
+it('keeps files under the server working directory unreadable', async () => {
+  const packagesDir = packagesDirOf(createRequire(import.meta.url).resolve('xml2js'));
+  const body = `
+    const fs = require('node:fs');
+    await attempt('server', () => fs.readFileSync(workerData.serverFile, 'utf8').length);
+    await attempt('relative', () => fs.readFileSync('package.json', 'utf8').length);
+  `;
+  for (const folder of [undefined, packagesDir]) {
+    const results = await insideParser(body, folder);
+    expect(results.server).toBe('ERR_ACCESS_DENIED');
+    expect(results.relative).toMatch(/^(ERR_ACCESS_DENIED|ENOENT)$/);
+  }
 });

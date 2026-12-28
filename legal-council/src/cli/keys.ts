@@ -5,7 +5,8 @@
  */
 
 import type { Command } from 'commander';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
+import { MAX_KEY_INPUT_BYTES, readFileBounded, readStreamBounded } from './bounded-read.js';
 import { openDb, closeDb } from '../db/connection.js';
 import {
   environmentValue,
@@ -20,8 +21,9 @@ import { keyListLines } from './render.js';
 import { fail } from './fail.js';
 
 /**
- * Resolve the value given to `setup --key`: a file path, `env:VAR`, or a literal.
- * Returns undefined for `keychain:`, meaning the existing keychain entry is used.
+ * Resolve the value given to `setup --key`: a file path or `env:VAR`. Returns undefined for
+ * `keychain:`, meaning the existing keychain entry is used. Anything else is refused, never
+ * returned as the key: a key file that has just disappeared must not be stored as a key.
  */
 export async function resolveSetupKey(input: string): Promise<string | undefined> {
   if (input.startsWith('keychain:')) return undefined;
@@ -31,8 +33,13 @@ export async function resolveSetupKey(input: string): Promise<string | undefined
     if (!value) throw new Error(`environment variable ${envVar} is not set`);
     return value;
   }
-  if (existsSync(input)) return readFileSync(input, 'utf-8').trim();
-  return input;
+  if (existsSync(input)) {
+    return readFileBounded(input, MAX_KEY_INPUT_BYTES, 'Key file').toString('utf-8').trim();
+  }
+  // The input is not quoted: it may be a key typed by mistake.
+  throw new Error(
+    'the key input must be env:VAR_NAME, keychain: or the path of an existing key file',
+  );
 }
 
 /**
@@ -40,9 +47,8 @@ export async function resolveSetupKey(input: string): Promise<string | undefined
  */
 async function readSecret(provider: string): Promise<string> {
   if (!process.stdin.isTTY) {
-    const chunks: Buffer[] = [];
-    for await (const chunk of process.stdin) chunks.push(chunk as Buffer);
-    return Buffer.concat(chunks).toString('utf-8').trim();
+    const piped = await readStreamBounded(process.stdin, MAX_KEY_INPUT_BYTES, 'Key on stdin');
+    return piped.toString('utf-8').trim();
   }
   const inquirer = (await import('inquirer')).default;
   const answer = await inquirer.prompt<{ key: string }>([
@@ -56,7 +62,8 @@ async function readKeyInput(
   keyArg: string | undefined,
   mode: OutputMode,
 ): Promise<string> {
-  if (keyArg === undefined) return readSecret(providerLower);
+  if (keyArg === undefined)
+    return readSecret(providerLower).catch((err: unknown) => fail(mode, err));
   if (keyArg.startsWith('keychain:')) {
     fail(mode, new Error('keychain: references cannot be stored again. Provide the key itself.'));
   }
@@ -82,8 +89,10 @@ export function registerKeysCommands(program: Command): void {
   // ─── keys set ──────────────────────────────────────────────────────────
 
   keysCmd
-    .command('set <provider> [key]')
-    .description('Store an API key in the OS keychain (prompted or read from stdin when omitted)')
+    .command('set <provider> [source]')
+    .description(
+      'Store an API key in the OS keychain. source is env:VAR_NAME or a key file; when omitted, the key is prompted for or read from stdin',
+    )
     .option('--label <label>', 'Optional human-readable label')
     .option('--json', 'Output as JSON')
     .action(

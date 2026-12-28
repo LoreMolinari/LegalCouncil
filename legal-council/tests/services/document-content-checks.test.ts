@@ -70,6 +70,17 @@ describe('upload content checks', () => {
     expect(view.filename).toBe('atto.txt');
     expect(documentCount(db, caseId)).toBe(1);
   });
+
+  it('refuses binary data after a long text prefix, and a UTF-32 file', async () => {
+    const caseId = newCase('content-late-binary', 'civil');
+    const late = Buffer.concat([Buffer.from('Testo. '.repeat(400)), Buffer.from([0, 1, 2])]);
+    // UTF-32LE starts with the UTF-16LE mark followed by two NUL bytes.
+    const utf32 = Buffer.from([0xff, 0xfe, 0, 0, 0x41, 0, 0, 0]);
+    for (const data of [late, utf32]) {
+      expect(() => uploadDocument(db, caseId, text('atto.txt', data))).toThrow(/does not match/);
+    }
+    expect(documentCount(db, caseId)).toBe(0);
+  });
 });
 
 describe('document side and procedure type', () => {
@@ -99,6 +110,7 @@ describe('AI drafting failures', () => {
     providerDisclosureConfirmed: true,
     expectedProvider: 'openai',
     expectedBaseUrl: 'https://api.openai.com/v1',
+    expectedModel: 'test-model',
   };
 
   function useOpenAi() {

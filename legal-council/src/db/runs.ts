@@ -6,6 +6,7 @@
 import Database from 'better-sqlite3';
 import { Run, RunInsert, RunUpdate, RunStatus } from './types.js';
 import { generateUuid, isoTimestamp, nowIso, updateRow } from './utils.js';
+import { hasDurableRootsTable } from './legacy-durable-recovery.js';
 import { legacyWrite } from './legacy-write-guard.js';
 
 /**
@@ -363,13 +364,19 @@ export function finishRun(
     .immediate();
 }
 
-/** True when a run of the case is marked running in the database. */
+/**
+ * True when the case has a running run. Prototype durable recovery errors a dead root and quiesces its claim
+ * but leaves its children as they were, as evidence; such a child has no worker and is ignored.
+ */
 export function hasRunningRun(db: Database.Database, caseId: string): boolean {
-  return (
-    db
-      .prepare("SELECT 1 FROM runs WHERE case_id = ? AND status = 'running' LIMIT 1")
-      .get(caseId) !== undefined
-  );
+  const recovered = hasDurableRootsTable(db)
+    ? `AND NOT EXISTS (SELECT 1 FROM main.runs p JOIN main.durable_roots d ON d.root_run_id = p.id
+         WHERE p.id = r.parent_run_id AND p.parent_run_id IS NULL AND d.quiesced = 1
+           AND p.status IN ('completed', 'stopped', 'stopped_at_cap', 'errored'))`
+    : '';
+  return !!db
+    .prepare(`SELECT 1 FROM main.runs r WHERE r.case_id = ? AND r.status = 'running' ${recovered}`)
+    .get(caseId);
 }
 
 /** Ids of the completed top-level (non sub-) runs of a case, oldest first. */

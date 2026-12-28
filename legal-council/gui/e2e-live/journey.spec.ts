@@ -103,6 +103,7 @@ test('seeded case runs through the real GUI and local API', async ({ page, reque
     provider_disclosure_confirmed: true,
     expected_provider: 'mock',
     expected_base_url: '',
+    expected_model: 'mock',
   });
   expect((await draftResponse.json()).dossier).toMatchObject({
     finalized: false,
@@ -360,6 +361,7 @@ test('creates a case through the GUI and completes its simulation', async ({ pag
   expect(draftResponse.request().postDataJSON()).toMatchObject({
     expected_provider: 'mock',
     expected_base_url: '',
+    expected_model: 'mock',
     provider_disclosure_confirmed: true,
   });
   expect((await draftResponse.json()).dossier.facts).toContain(evidence);

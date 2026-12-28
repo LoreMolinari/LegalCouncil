@@ -247,11 +247,17 @@ function writeReportCaseAnalysis(context: ReportContext): void {
   reportContent(context, copy.weaknesses, printableJson(matchingInsights.weaknesses, copy.empty));
 }
 
-function writeReportTranscript(context: ReportContext): void {
+/**
+ * The transcript is the long part of a report. It yields to the event loop after each entry, so
+ * the server keeps answering (including a stop request) while a large report is written. It
+ * writes the rows read before the report started, so the report stays consistent.
+ */
+async function writeReportTranscript(context: ReportContext): Promise<void> {
   const { copy, transcript } = context;
   reportHeading(context, `${copy.transcript} (${transcript.length})`);
   if (transcript.length === 0) reportParagraph(context, copy.noTranscript);
   for (const entry of transcript) {
+    await new Promise<void>((resolve) => setImmediate(resolve));
     reportHeading(
       context,
       `${entry.sequence_number}. ${entry.actor} - ${entry.act_type} (${entry.timestamp})`,
@@ -261,7 +267,7 @@ function writeReportTranscript(context: ReportContext): void {
   }
 }
 
-export function createPdfReport(
+export async function createPdfReport(
   db: Database.Database,
   runId: string,
   registry: LaunchRegistry,
@@ -282,6 +288,8 @@ export function createPdfReport(
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
   });
+  // A document error while the transcript yields is reported by the returned promise.
+  completed.catch(() => {});
   const context: ReportContext = {
     doc,
     language,
@@ -295,7 +303,7 @@ export function createPdfReport(
   writeReportHeader(context);
   writeReportOutcomes(context);
   writeReportCaseAnalysis(context);
-  writeReportTranscript(context);
+  await writeReportTranscript(context);
   doc.end();
   return completed;
 }

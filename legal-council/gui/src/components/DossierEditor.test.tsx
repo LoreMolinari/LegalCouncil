@@ -45,6 +45,7 @@ beforeEach(async () => {
   vi.mocked(api.getDossier).mockResolvedValue(draft);
   vi.mocked(api.getSettings).mockResolvedValue({
     config: { default_provider: 'openai', default_model: 'gpt-test' },
+    drafting_model: 'gpt-test',
   } as Awaited<ReturnType<typeof api.getSettings>>);
   vi.mocked(api.saveDossier).mockImplementation(async (_id, patch) => ({ ...draft, ...patch }));
 });
@@ -128,6 +129,7 @@ describe('DossierEditor', () => {
         provider_disclosure_confirmed: true,
         expected_provider: 'openai',
         expected_base_url: 'https://api.openai.com/v1',
+        expected_model: 'gpt-test',
       }),
     );
   });
@@ -145,6 +147,7 @@ describe('DossierEditor', () => {
         default_model: 'test',
         litellm_base_url: 'https://new-proxy.example/v1',
       },
+      drafting_model: 'test',
     } as Awaited<ReturnType<typeof api.getSettings>>);
     fireEvent.click(run);
     expect(
@@ -164,6 +167,7 @@ describe('DossierEditor', () => {
         provider_disclosure_confirmed: true,
         expected_provider: 'litellm',
         expected_base_url: 'https://new-proxy.example/v1',
+        expected_model: 'test',
       }),
     );
   });
@@ -174,6 +178,7 @@ describe('DossierEditor', () => {
 
     vi.mocked(api.getSettings).mockResolvedValueOnce({
       config: { default_provider: 'anthropic', default_model: 'test' },
+      drafting_model: 'test',
     } as Awaited<ReturnType<typeof api.getSettings>>);
     act(() => useStore.getState().setApiToken('changed-token'));
     await screen.findByText((text) => text.includes('https://api.anthropic.com/v1'));
@@ -183,6 +188,7 @@ describe('DossierEditor', () => {
 
     vi.mocked(api.getSettings).mockResolvedValueOnce({
       config: { default_provider: 'openai', default_model: 'test' },
+      drafting_model: 'test',
     } as Awaited<ReturnType<typeof api.getSettings>>);
     act(() => useStore.getState().setApiToken('another-token'));
     await screen.findByText((text) => text.includes('https://api.openai.com/v1'));
@@ -198,6 +204,7 @@ describe('DossierEditor', () => {
   it('binds offline mock consent to the empty endpoint', async () => {
     vi.mocked(api.getSettings).mockResolvedValue({
       config: { default_provider: 'mock', default_model: '' },
+      drafting_model: 'mock',
     } as Awaited<ReturnType<typeof api.getSettings>>);
     vi.mocked(api.draftDossier).mockResolvedValue(draft);
     renderEditor();
@@ -210,8 +217,19 @@ describe('DossierEditor', () => {
         provider_disclosure_confirmed: true,
         expected_provider: 'mock',
         expected_base_url: '',
+        expected_model: 'mock',
       }),
     );
+  });
+
+  it('warns about a localhost proxy next to the drafting consent', async () => {
+    vi.mocked(api.getSettings).mockResolvedValue({
+      config: { default_provider: 'litellm', litellm_base_url: 'http://localhost:4000' },
+      drafting_model: 'test',
+      litellm_base_url_suggestion: 'http://127.0.0.1:4000',
+    } as Awaited<ReturnType<typeof api.getSettings>>);
+    renderEditor();
+    expect(await screen.findByText(/Use http:\/\/127\.0\.0\.1:4000 instead/)).toBeTruthy();
   });
 
   it.each([
@@ -222,6 +240,7 @@ describe('DossierEditor', () => {
   ])('shows the %s drafting destination', async (provider, proxy, destination) => {
     vi.mocked(api.getSettings).mockResolvedValue({
       config: { default_provider: provider, default_model: 'test', litellm_base_url: proxy },
+      drafting_model: provider === 'mock' ? 'mock' : 'test',
     } as Awaited<ReturnType<typeof api.getSettings>>);
     renderEditor();
     expect(await screen.findByText((text) => text.includes(destination))).toBeTruthy();
@@ -234,6 +253,7 @@ describe('DossierEditor', () => {
         default_model: 'test',
         litellm_base_url: '  https://proxy.example/v1  ',
       },
+      drafting_model: 'test',
     } as Awaited<ReturnType<typeof api.getSettings>>);
     vi.mocked(api.draftDossier).mockResolvedValue(draft);
     renderEditor();
@@ -248,6 +268,28 @@ describe('DossierEditor', () => {
         provider_disclosure_confirmed: true,
         expected_provider: 'litellm',
         expected_base_url: 'https://proxy.example/v1',
+        expected_model: 'test',
+      }),
+    );
+  });
+
+  it('shows and confirms the drafting model, which can differ from the run model', async () => {
+    vi.mocked(api.getSettings).mockResolvedValue({
+      config: { default_provider: 'openai', default_model: 'gpt-test' },
+      drafting_model: 'override-model',
+    } as Awaited<ReturnType<typeof api.getSettings>>);
+    vi.mocked(api.draftDossier).mockResolvedValue(draft);
+    renderEditor();
+    expect(await screen.findByText((text) => text.includes('model override-model'))).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(i18n.t('dossier.draft.aiConsent')));
+    fireEvent.click(screen.getByRole('button', { name: i18n.t('dossier.draft.ai') }));
+    await waitFor(() =>
+      expect(api.draftDossier).toHaveBeenLastCalledWith('case-1', {
+        mode: 'ai',
+        provider_disclosure_confirmed: true,
+        expected_provider: 'openai',
+        expected_base_url: 'https://api.openai.com/v1',
+        expected_model: 'override-model',
       }),
     );
   });

@@ -8,7 +8,7 @@ import type {
 } from '../types/run-store.js';
 import type { TranscriptEntry } from '../types/engine.js';
 import type { StrictV2Snapshot } from '../types/strict-v2-history.js';
-import { pricingDay } from '../types/pricing-day.js';
+import { PricingDayChanged, pricingDay } from '../types/pricing-day.js';
 import { decodeCanonicalBlob } from './strict-v2-canonical.js';
 import { strictV2Decode } from '../types/strict-v2-canonical.js';
 import { validStrictV2DispatchBound } from '../types/strict-v2-dispatch.js';
@@ -223,7 +223,7 @@ function dispatchActor(
     'pricingDate' in bound &&
     bound.pricingDate !== new Date().toISOString().slice(0, 10)
   )
-    throw new Error('Dispatch blocked: prepared pricing day changed');
+    throw new PricingDayChanged();
   const openTurn = cp.openTurn;
   if (!openTurn) throw new Error('Cannot dispatch without open turn');
 

@@ -29,6 +29,8 @@ let server: Server;
 let api: string;
 let home: string;
 let requests: Recorded[] = [];
+let hostileReads = 0;
+let engineSettings: Record<string, string> = { default_provider: 'mock' };
 
 const run = (status: string, active = false) => ({
   id: 'r1',
@@ -48,7 +50,7 @@ const run = (status: string, active = false) => ({
 function answer(method: string, path: string): unknown {
   if (path === '/api/v1/cases/c1') return { case: { id: 'c1', dossier_finalized: true } };
   if (path === '/api/v1/procedures') return { procedures: [{ id: 'civil_ordinary' }] };
-  if (path === '/api/v1/settings') return { config: { default_provider: 'mock' } };
+  if (path === '/api/v1/settings') return { config: engineSettings };
   if (path === '/api/v1/cases/c1/runs/estimate') {
     const estimate = { n_runs: 1, cost_estimate_usd: 40, cost_per_run_usd: 40 };
     return { estimate: { ...estimate, suggested_cap_usd: 57.3 } };
@@ -58,6 +60,27 @@ function answer(method: string, path: string): unknown {
   if (path === '/api/v1/runs/r1') return { run: run('completed') };
   if (path === '/api/v1/runs/live') return { run: { ...run('running', true), id: 'live' } };
   if (path === '/api/v1/runs/done') return { run: { ...run('completed', true), id: 'done' } };
+  if (path === '/api/v1/runs/hostile') {
+    hostileReads += 1;
+    const status = hostileReads === 1 ? 'running\u001b[2J' : 'completed';
+    return { run: { ...run(status), id: 'hostile' } };
+  }
+  if (path === '/api/v1/runs/hostile/transcript' && hostileReads === 1) {
+    const entry = {
+      id: 'e1',
+      run_id: 'hostile-1\u001b]52;c;ZXZpbA==\u0007',
+      sequence: 1,
+      actor: 'giudice',
+      act_type: 'written',
+      content: 'testo',
+      is_ai_generated: true,
+      phase_id: 'p1',
+      turn_act: 't1',
+      timestamp: '2024-01-01T00:00:00Z',
+      seat: 'giudice',
+    };
+    return { entries: [entry], total: 1, limit: 200, next_after: 1 };
+  }
   if (path.endsWith('/transcript')) return { entries: [], total: 0, limit: 200, next_after: 0 };
   return undefined;
 }
@@ -124,10 +147,43 @@ describe('lc room start at a terminal', () => {
     expect(created?.body.cost_cap_usd).toBe(57.3);
   });
 
+  it('warns about a localhost proxy before asking for the cap', async () => {
+    engineSettings = {
+      default_provider: 'litellm',
+      default_model: 'model',
+      litellm_base_url: 'http://localhost:4000/v1',
+    };
+    try {
+      const result = await startC1('0\n');
+      expect(stripAnsi(result.stderr)).toContain('Use http://127.0.0.1:4000/v1 instead');
+      expect(createdRun()).toBe(false);
+    } finally {
+      engineSettings = { default_provider: 'mock' };
+    }
+    expect((await startC1('0\n')).stderr).not.toContain('another program');
+  });
+
   it('shows the cap with a single dollar sign', async () => {
     const result = await startC1('0\n');
     expect(stripAnsi(result.stdout)).toMatch(/Your cap: +\$57\.30\n/);
     expect(result.stdout).not.toContain('$$');
+  });
+
+  it.each([
+    ['--cost-cap', '1,50'],
+    ['--cost-cap', '5abc'],
+    ['--cost-cap', ''],
+    ['--n-runs', '1e1'],
+    ['--n-runs', '0x2'],
+  ])('refuses %s %j before asking for an estimate', async (flag, value) => {
+    const result = await atTerminal(
+      ['start', 'c1', '--procedure', 'civil_ordinary', flag, value],
+      '1.50\n',
+    );
+    expect(result.status).toBe(1);
+    expect(stripAnsi(result.stderr)).toContain(flag);
+    expect(requests.some((r) => r.path.endsWith('/runs/estimate'))).toBe(false);
+    expect(createdRun()).toBe(false);
   });
 
   it('cancels on a different cap without creating a run or printing an NDJSON terminator', async () => {
@@ -169,6 +225,16 @@ describe('lc room attach at a terminal', () => {
     expect(result.status).toBe(0);
     expect(stripAnsi(result.stdout)).toContain('Status: completed');
     expect(result.stdout).not.toContain('s — request a stop');
+  });
+
+  it('prints a status and sub-run id with control characters as visible text', async () => {
+    hostileReads = 0;
+    const result = await atTerminal(['attach', 'hostile'], '', STDOUT_TTY_ONLY);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).not.toContain('\u001b');
+    expect(result.stdout).not.toContain('\u0007');
+    expect(result.stdout).toContain('Status: running\\u{001b}[2J');
+    expect(result.stdout).toContain('── hostile-1\\u{001b}]52;c;ZXZpbA==\\u{0007}: p1 ──');
   });
 
   it('detaches on Ctrl+C typed in raw mode while following a server-owned run', async () => {

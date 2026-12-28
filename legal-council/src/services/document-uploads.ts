@@ -7,17 +7,25 @@
 import type Database from 'better-sqlite3';
 import * as fs from 'node:fs';
 import * as fsp from 'node:fs/promises';
-import { extname, resolve } from 'node:path';
+import { dirname, extname, resolve } from 'node:path';
 import { createDocument, documentCount, totalSizeBytes } from '../db/documents.js';
 import { generateUuid } from '../db/utils.js';
 import type { Document } from '../db/types.js';
 import type { DocumentClassification, DocumentSide } from '../types/domain.js';
 import { DocxParser, NO_TEXT_MESSAGE, PdfParser, TextParser } from '../core/extractor/index.js';
+import { redactSecrets } from '../core/redact.js';
 import { hasUtf16Bom } from '../core/extractor/text.js';
 import type { DocumentFormat, DocumentSource, ExtractedText } from '../types/extractor.js';
 import { ServiceError } from './errors.js';
 import { getCaseOrThrow } from './cases.js';
-import { assertInside, managedRoot, readManagedFile } from './managed-files.js';
+import {
+  canonicalManagedPath,
+  canonicalManagedPathSync,
+  createManagedDirectory,
+  createManagedDirectorySync,
+  managedRoot,
+  readManagedFile,
+} from './managed-files.js';
 import {
   ALLOWED_EXTENSIONS,
   assertNotFinalized,
@@ -26,6 +34,7 @@ import {
   toDocumentView,
   validateDocumentMeta,
   type DocumentView,
+  type UploadedDocumentView,
 } from './documents.js';
 
 const MAX_DOCUMENTS_PER_CASE = 10;
@@ -93,25 +102,26 @@ export function uploadDocument(
   input: UploadInput,
 ): DocumentView {
   const { safeName } = validateUpload(db, caseId, input);
-  const { id, target, caseDir } = documentTarget(caseId, safeName);
-  fs.mkdirSync(caseDir, { recursive: true, mode: 0o700 });
-  fs.writeFileSync(target, input.data, { mode: 0o600 });
+  const { id, target } = documentTarget(caseId, safeName);
+  const file = canonicalManagedPathSync(target);
+  createManagedDirectorySync(dirname(file));
+  fs.writeFileSync(file, input.data, { mode: 0o600, flag: 'wx' });
   try {
     return commitUpload(db, caseId, id, target, input);
   } catch (err) {
-    fs.rmSync(target, { force: true });
+    fs.rmSync(file, { force: true });
     throw err;
   }
 }
 
-/** Where an upload is stored: a fresh id, a path inside the managed root. */
+/**
+ * Where an upload is stored: a fresh id and its path under the managed root, as the database
+ * records it. Writers use its canonical form, in a folder that is checked to have no link, and
+ * create the file exclusively so an existing file or link is never written through.
+ */
 function documentTarget(caseId: string, safeName: string) {
   const id = `doc-${generateUuid()}`;
-  const root = managedRoot();
-  const caseDir = resolve(root, caseId);
-  const target = resolve(caseDir, `${id}-${safeName}`);
-  assertInside(root, target);
-  return { id, target, caseDir };
+  return { id, target: resolve(managedRoot(), caseId, `${id}-${safeName}`) };
 }
 
 function recordUpload(
@@ -140,7 +150,7 @@ export async function uploadDocumentWithText(
   db: Database.Database,
   caseId: string,
   input: UploadInput,
-): Promise<DocumentView> {
+): Promise<UploadedDocumentView> {
   const { format, safeName } = validateUpload(db, caseId, input);
   const source: DocumentSource = {
     filePath: safeName,
@@ -149,19 +159,16 @@ export async function uploadDocumentWithText(
     side: input.side as DocumentSide,
     classification: input.classification as DocumentClassification,
   };
-  const parsed = await PARSERS[format].parseBytes(source, input.data).catch((err: unknown) => {
-    const reason = err instanceof Error ? err.message : 'unknown error';
-    throw new ServiceError('validation', `The document could not be read: ${reason}`);
-  });
-  if (parsed.kind === 'no_text') throw new ServiceError('validation', NO_TEXT_MESSAGE);
+  const warnings = await checkText(source, input.data);
   // The async path writes without blocking the event loop, with the same mode-0600 discipline.
-  const { id, target, caseDir } = documentTarget(caseId, safeName);
-  await fsp.mkdir(caseDir, { recursive: true, mode: 0o700 });
-  await fsp.writeFile(target, input.data, { mode: 0o600 });
+  const { id, target } = documentTarget(caseId, safeName);
+  const file = await canonicalManagedPath(target);
+  await createManagedDirectory(dirname(file));
+  await fsp.writeFile(file, input.data, { mode: 0o600, flag: 'wx' });
   try {
-    return commitUpload(db, caseId, id, target, input);
+    return { ...commitUpload(db, caseId, id, target, input), warnings };
   } catch (err) {
-    await fsp.rm(target, { force: true }).catch(() => {});
+    await fsp.rm(file, { force: true }).catch(() => {});
     throw err;
   }
 }
@@ -198,9 +205,36 @@ function safeFilename(name: string): string {
 function matchesFormat(format: DocumentFormat, data: Buffer): boolean {
   if (format === 'pdf') return data.subarray(0, 5).toString('latin1') === '%PDF-';
   if (format === 'docx') return data.subarray(0, 2).toString('latin1') === 'PK';
-  // Text: reject binary content (NUL bytes in the first kilobyte). UTF-16 is full of NUL bytes,
-  // so a UTF-16 byte order mark is accepted instead.
-  return hasUtf16Bom(data) || !data.subarray(0, 1024).includes(0);
+  // Text holds no NUL byte. UTF-16 is full of them, so its byte order mark is accepted instead,
+  // unless two NUL bytes follow: that is a UTF-32 file, which the decoder would misread.
+  if (hasUtf16Bom(data)) return !(data.length >= 4 && data[2] === 0 && data[3] === 0);
+  return !data.includes(0);
+}
+
+/** A document the parser cannot read. A parser message can quote the file, so it is redacted. */
+function unreadable(err: unknown): never {
+  const reason = err instanceof Error ? redactSecrets(err.message) : 'unknown error';
+  throw new ServiceError('validation', `The document could not be read: ${reason}`);
+}
+
+/** Refuse a document with no text. A text file is only read up to its first text. */
+async function checkText(
+  source: DocumentSource,
+  data: Buffer,
+): Promise<UploadedDocumentView['warnings']> {
+  if (source.format !== 'text') {
+    const { possiblyInvisible } = await extractText(source, data);
+    return possiblyInvisible ? ['possibly_invisible_text'] : [];
+  }
+  if (await PARSERS.text.hasText(data).catch(unreadable)) return [];
+  throw new ServiceError('validation', NO_TEXT_MESSAGE);
+}
+
+/** Parse a document that must have text. */
+async function extractText(source: DocumentSource, data: Buffer): Promise<ExtractedText> {
+  const parsed = await PARSERS[source.format].parseBytes(source, data).catch(unreadable);
+  if (parsed.kind === 'no_text') throw new ServiceError('validation', NO_TEXT_MESSAGE);
+  return parsed;
 }
 
 /** Read and parse a managed document without contacting a provider. */
@@ -214,9 +248,6 @@ export async function readDocumentLocally(doc: Document): Promise<ExtractedText>
       { cause: err },
     );
   });
-  const source = documentSource(doc);
-  const parsed = await PARSERS[source.format].parseBytes(source, data);
   // A stored document with no text (uploaded before the check) must not draft an empty section.
-  if (parsed.kind === 'no_text') throw new ServiceError('validation', NO_TEXT_MESSAGE);
-  return parsed;
+  return extractText(documentSource(doc), data);
 }

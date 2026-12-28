@@ -41,7 +41,7 @@ The mock provider follows the same steps without a network call.
 
 ## When the reservation is released
 
-A reservation is released only by settlement. Settlement needs all of these: an accepted startup, the clean exit of that exact child, a published drain, a dead worker PID, and a successful replay of the whole history.
+The app releases a reservation only by settlement. The user can also [release a stuck run](#releasing-a-stuck-run). Settlement needs all of these: an accepted startup, the clean exit of that exact child, a published drain, a dead worker PID, and a successful replay of the whole history.
 
 | What happened | Result |
 | --- | --- |
@@ -53,7 +53,26 @@ A reservation is released only by settlement. Settlement needs all of these: an 
 | A call was sent and its result or cost is uncertain | The reservation stays |
 | The worker or the supervisor died during the run | The reservation stays. Recovery can fence the attempt, but the run remains `running` |
 
-No command releases a retained reservation. This is deliberate: the provider may still have charged for the call.
+## Releasing a stuck run
+
+`lc runs release <run-id>` ends a run whose processes are gone. The provider may still have charged for a call, so the run counts its full cap as spent. The code is `run-release.ts` here and in `../db/`.
+
+It is refused unless all of these hold. They are checked again inside the one immediate transaction that writes, while the command holds the execution claim and the parent claim of the run:
+
+- The run is a strict v2 root run, is `running`, was not released before, and is not in this process's launch registry.
+- Every process that can send a call is provably dead: the recorded owner and every recorded worker. Only `ESRCH` proves it. An unknown process means refusal. The supervisor's PID is not recorded and is not checked, because the supervisor never sends a call.
+- The run recorded nothing for 5 minutes. After a clean worker exit, a live supervisor may still settle the run, and this wait leaves it time. The latest heartbeat, journal event (which includes the drain) and attempt time count. The event that crash recovery adds when it fences a dead worker does not.
+
+A missing, unreadable or future time does not count as old. The command then stores the time of this first attempt in `app_state` and refuses. If the stored times are unchanged 5 minutes later, it goes on. So a clock change delays a release but cannot block it for good.
+
+The transaction then:
+
+1. Closes the attempt the way recovery does: `orphaned` for a dead worker, `abandoned` for one that never started.
+2. Appends a `reservation_release` event to the journal. Existing evidence is not changed. Resume and settlement refuse a root that has this event, whatever its status says.
+3. Adds one cost event for the cap minus the recorded spend, with provider `conservative-charge` and no token counts. It adds none when the recorded spend already reaches the cap.
+4. Ends the run as `errored` with a fixed message. A sub-run that recorded its ruling keeps the status it reached. The others end as `errored`.
+
+A released history no longer replays, because replay knows neither the event nor the cost. Results, transcripts, exports and comparisons do not use replay.
 
 ## What limits each call
 
@@ -73,8 +92,8 @@ No command releases a retained reservation. This is deliberate: the provider may
 
 ## Work that remains
 
-- Durable proof of worker exit, so that a supervisor restart does not strand a reservation.
-- A safe way to resolve uncertain calls and release their reservations.
+- Durable proof of worker exit, so that a supervisor restart does not strand a reservation until the user releases it.
+- A way to find out what an uncertain call really cost. A release assumes the full cap.
 - An ownership fence that does not depend on cooperating processes.
 - Independent checks of provider billing.
 

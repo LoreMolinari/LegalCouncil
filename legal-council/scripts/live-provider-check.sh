@@ -136,8 +136,13 @@ for provider in "${providers[@]}"; do
       destination="$LC_LIVE_LITELLM_URL"
       ;;
   esac
-  if [[ "$model" == *$'\n'* || "$model" == *$'\r'* || "$model" == *$'\t'* ]]; then
-    echo "Model names cannot contain control characters." >&2
+  # Both values are printed above the PAY prompt. Node checks them, C1 included, because bash
+  # character classes depend on the locale.
+  if ! LC_SHOWN_MODEL="$model" LC_SHOWN_DESTINATION="$destination" node -e '
+    const control = /[\u0000-\u001f\u007f-\u009f]/;
+    if (control.test(process.env.LC_SHOWN_MODEL ?? "") || control.test(process.env.LC_SHOWN_DESTINATION ?? "")) process.exit(1);
+  '; then
+    echo "The model name and destination cannot contain control characters." >&2
     exit 1
   fi
   export LC_CONFIG_DEFAULT_PROVIDER="$provider"

@@ -130,6 +130,11 @@ export interface DocumentView {
   created_at: string;
 }
 
+/** documents.ts UploadedDocumentView: what an upload returns. */
+export interface UploadedDocument extends DocumentView {
+  warnings: 'possibly_invisible_text'[];
+}
+
 export interface DocumentPatch {
   side?: Side;
   classification?: Classification;
@@ -158,6 +163,7 @@ export type DossierDraftBody =
       provider_disclosure_confirmed: true;
       expected_provider: string;
       expected_base_url: string;
+      expected_model: string;
     };
 
 /** types/engine.ts RoleKind. */
@@ -324,4 +330,8 @@ export interface SettingsView {
   config_sources: Record<string, ConfigSource>;
   providers: ProviderStatus[];
   disclaimer_acknowledged: boolean;
+  /** services/settings.ts effectiveDraftingModel: the model AI drafting calls (`mock` for mock). */
+  drafting_model: string;
+  /** The address to use instead when the LiteLLM proxy URL uses `localhost`; otherwise null. */
+  litellm_base_url_suggestion: string | null;
 }

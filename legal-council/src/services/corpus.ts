@@ -11,14 +11,22 @@ import {
   totalArticleCount,
   upsertCorpusArticles,
 } from '../db/law_articles.js';
+import { isIsoDate } from './cases.js';
 
 const DEMO_CORPUS_DIR = join(dirname(fileURLToPath(import.meta.url)), '../../data/corpus');
 
+/** Article text one source may hold, summed after YAML aliases are expanded. */
+const MAX_CORPUS_TEXT_CHARS = 20_000_000;
+
 /**
  * Load the bundled demo laws. The rows get the same ids `corpus build` gives, so building the
- * same law and article later replaces the demo article instead of counting it twice.
+ * same law and article later replaces the demo article instead of counting it twice. With
+ * `clear`, the clear and the load commit together.
  */
-export function loadDemoCorpus(db: Database.Database): Array<{ law_name: string; count: number }> {
+export function loadDemoCorpus(
+  db: Database.Database,
+  clear = false,
+): Array<{ law_name: string; count: number }> {
   const corpora = readdirSync(DEMO_CORPUS_DIR)
     .filter((file) => file.endsWith('.yaml'))
     .sort()
@@ -26,9 +34,13 @@ export function loadDemoCorpus(db: Database.Database): Array<{ law_name: string;
       const corpus = parseCorpusSource(readFileSync(join(DEMO_CORPUS_DIR, file), 'utf8'));
       return { law_name: corpus.lawName, rows: corpusRows(corpus, 'demo') };
     });
-  return db.transaction(() =>
-    corpora.map(({ law_name, rows }) => ({ law_name, count: upsertCorpusArticles(db, rows) })),
-  )();
+  return db.transaction(() => {
+    if (clear) clearLawArticles(db);
+    return corpora.map(({ law_name, rows }) => ({
+      law_name,
+      count: upsertCorpusArticles(db, rows),
+    }));
+  })();
 }
 
 /** A corpus source file (YAML or JSON) after validation. */
@@ -50,13 +62,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-/** YAML reads an unquoted 2024-01-01 as a Date; the corpus stores the date as text. */
+/** YAML reads an unquoted 2024-01-01 as a Date; the corpus stores the date as YYYY-MM-DD text. */
 function optionalDate(value: unknown, field: string, where: string): string | null {
   if (value === undefined || value === null) return null;
   if (value instanceof Date && !Number.isNaN(value.getTime()))
     return value.toISOString().slice(0, 10);
-  if (typeof value === 'string' && value.trim() !== '') return value;
-  throw new Error(`Invalid corpus: ${where} has an invalid ${field}`);
+  if (typeof value === 'string' && isIsoDate(value)) return value;
+  throw new Error(`Invalid corpus: ${where} has an invalid ${field} (expected YYYY-MM-DD)`);
 }
 
 function validArticle(value: unknown, index: number): SourceArticle {
@@ -105,6 +117,11 @@ export function parseCorpusSource(raw: string): CorpusSource {
   if (!Array.isArray(parsed.articles))
     throw new Error('Invalid corpus format: expected { lawName, articles[] }');
   const articles = parsed.articles.map(validArticle);
+  const textChars = articles.reduce((total, article) => total + article.text.length, 0);
+  if (textChars > MAX_CORPUS_TEXT_CHARS)
+    throw new Error(
+      `Invalid corpus: the article text exceeds ${MAX_CORPUS_TEXT_CHARS.toLocaleString('en')} characters`,
+    );
   const seen = new Set<string>();
   for (const article of articles) {
     if (seen.has(article.number))
@@ -146,11 +163,6 @@ export function storeCorpusArticles(
     if (clear) clearLawArticles(db);
     return upsertCorpusArticles(db, rows);
   })();
-}
-
-/** Clear the local corpus. */
-export function clearCorpus(db: Database.Database): void {
-  clearLawArticles(db);
 }
 
 /** Persisted corpus status for CLI and API consumers. */

@@ -6,6 +6,7 @@ import { formatUsd } from '@/lib/format';
 import { useSharedLoad } from '@/hooks/useSharedLoad';
 import { useLoad } from '@/hooks/useLoad';
 import CostEstimate from '../CostEstimate';
+import LocalhostProxyWarning from '../LocalhostProxyWarning';
 import { ErrorNotice } from '../ui';
 import { destinationKey, launchDestinationFor, type LaunchDestination } from './launch-destination';
 
@@ -42,23 +43,32 @@ function useLaunchEstimate(run: RunView) {
   };
 }
 
-function DestinationSummary({ destination }: { destination: LaunchDestination }) {
+function DestinationSummary({ view }: { view: SettingsView }) {
+  const destination = launchDestinationFor(view.config);
   const { t } = useTranslation();
   const where =
     destination.provider === 'mock'
       ? t('dossier.draft.mockDestination')
       : `${destination.provider} (${destination.baseUrl || t('dossier.draft.urlMissing')})`;
   return (
-    <dl className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs" data-testid="launch-destination">
-      <div>
-        <dt className="text-gray-500">{t('settings.serverSettings.defaultProvider')}</dt>
-        <dd className="font-mono text-gray-200 break-all">{where}</dd>
-      </div>
-      <div>
-        <dt className="text-gray-500">{t('settings.serverSettings.defaultModel')}</dt>
-        <dd className="font-mono text-gray-200 break-all">{destination.model}</dd>
-      </div>
-    </dl>
+    <>
+      <dl
+        className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs"
+        data-testid="launch-destination"
+      >
+        <div>
+          <dt className="text-gray-500">{t('settings.serverSettings.defaultProvider')}</dt>
+          <dd className="font-mono text-gray-200 break-all">{where}</dd>
+        </div>
+        <div>
+          <dt className="text-gray-500">{t('settings.serverSettings.defaultModel')}</dt>
+          <dd className="font-mono text-gray-200 break-all">{destination.model}</dd>
+        </div>
+      </dl>
+      {destination.provider === 'litellm' && (
+        <LocalhostProxyWarning suggestion={view.litellm_base_url_suggestion} />
+      )}
+    </>
   );
 }
 
@@ -81,7 +91,7 @@ export default function RunLaunchPanel({ run, cap, locale, busy, launching, onLa
         {t('runs.detail.launchTitle')}
       </h4>
       <p className="text-xs text-gray-400">{t('runs.detail.pendingNote')}</p>
-      {destination && <DestinationSummary destination={destination} />}
+      {settings.data && <DestinationSummary view={settings.data} />}
       {problem ? (
         <ErrorNotice error={problem} onRetry={settings.error ? settings.reload : retryEstimate} />
       ) : estimate ? (

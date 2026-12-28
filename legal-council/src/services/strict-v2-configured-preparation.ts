@@ -19,8 +19,9 @@ import { environmentKey } from './credentials.js';
 import { ServiceError } from './errors.js';
 import { LaunchRegistry } from './launch-registry.js';
 import { assertLaunchWithinGlobalBudget, validateLaunch } from './run-launch.js';
-import { runOutputTokens } from './run-providers.js';
+import { assertPricedProxyModel, runOutputTokens } from './run-providers.js';
 import { readConfig } from './settings.js';
+import { isStrictBearerKey } from '../engine/strict-http-request.js';
 import {
   deriveStrictProviderCredentialScope,
   validateStrictProviderCredentialScope,
@@ -74,6 +75,7 @@ export async function prepareStrictV2ConfiguredLaunch(
       'precondition',
       'Strict configured preparation requires a configured HTTP provider',
     );
+  assertPricedProxyModel(providerName, model);
 
   const launch = await validateLaunch(db, runId, { registry, capUsd }, log);
   try {
@@ -155,12 +157,20 @@ function configuredProvider(
   proxyBaseUrl: string,
 ): { provider: ProviderSnapshot; pricingPolicy: PreparedConfiguredLaunch['pricingPolicy'] } {
   const baseUrl = providerName === 'litellm' ? proxyBaseUrl : ENDPOINTS[providerName];
+  const apiKey = environmentKey(providerName);
+  // The worker refuses such a key only after its first call is recorded as sent, which would keep
+  // the budget reserved. AI drafting accepts it, so the message is about runs.
+  if (apiKey !== undefined && !isStrictBearerKey(apiKey))
+    throw new ServiceError(
+      'precondition',
+      `The ${providerName} credential cannot be used for a run: a run accepts only letters, digits and - . _ ~ + / in a key, with = only at the end.`,
+    );
   let credentialScope: string;
   try {
     credentialScope = deriveStrictProviderCredentialScope({
       provider: providerName,
       baseUrl,
-      apiKey: environmentKey(providerName),
+      apiKey,
     });
   } catch {
     throw new ServiceError('precondition', 'Strict provider credential is unavailable or invalid');

@@ -5,7 +5,7 @@
  */
 
 import type Database from 'better-sqlite3';
-import { listOrphanCandidates, markOrphaned } from '../db/run-recovery.js';
+import { listOrphanCandidates, listOwnedReservations, markOrphaned } from '../db/run-recovery.js';
 import { observeDurableRecovery, markDurableOrphaned } from '../db/legacy-durable-recovery.js';
 import { ownerPidIsProvablyDead } from '../db/process-liveness.js';
 import {
@@ -50,4 +50,18 @@ export function recoverOrphanedRuns(db: Database.Database, registry: LaunchRegis
     if (markOrphaned(db, row, ORPHANED_RUN_MESSAGE)) recovered += 1;
   }
   return recovered;
+}
+
+/**
+ * Runs that still hold their reservation although the process that ran them has ended: recovery
+ * kept them on purpose, because a provider may have charged for a call that never reported back.
+ * Read only: nothing here releases a reservation or changes a status. Run id and cap only.
+ */
+export function retainedReservations(
+  db: Database.Database,
+  registry: LaunchRegistry,
+): Array<{ run_id: string; cost_cap_usd: number }> {
+  return listOwnedReservations(db)
+    .filter((run) => !registry.has(run.id) && ownerPidIsProvablyDead(run.owner_pid))
+    .map((run) => ({ run_id: run.id, cost_cap_usd: run.cost_cap_usd }));
 }

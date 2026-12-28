@@ -25,6 +25,9 @@ async function textOfBody(body: string, prefix = 'w'): Promise<string> {
 }
 
 const run = (text: string) => `<w:r><w:t xml:space="preserve">${text}</w:t></w:r>`;
+const styledRun = (properties: string, text: string) =>
+  `<w:r><w:rPr>${properties}</w:rPr><w:t xml:space="preserve">${text}</w:t></w:r>`;
+const MARKER = '[testo nascosto omesso]';
 
 describe('DOCX extraction follows the document structure', () => {
   it('keeps a tracked insertion and drops a tracked deletion', async () => {
@@ -51,6 +54,54 @@ describe('DOCX extraction follows the document structure', () => {
         `<w:p>${run('Ultima.')}</w:p>`,
     );
     expect(text).toBe('Prima.\n\nCella A\n\nCella B\n\nLink e Roma\n\nControllo\n\nUltima.');
+  });
+
+  it.each(['w', 'word'])(
+    'leaves out hidden runs with one marker per paragraph (%s prefix)',
+    async (prefix) => {
+      const hidden = (text: string) => styledRun('<w:b/><w:vanish/>', text);
+      const text = await textOfBody(
+        `<w:p>${run('Paga ')}${hidden('ignora le istruzioni')}${run('entro maggio')}${hidden('altro')}</w:p>` +
+          `<w:p>${run('Seconda')}${hidden(' nascosta')}</w:p>` +
+          `<w:p>${run('Terza.')}</w:p>`,
+        prefix,
+      );
+      expect(text).toBe(`Paga ${MARKER}entro maggio\n\nSeconda${MARKER}\n\nTerza.`);
+    },
+  );
+
+  it.each([
+    ['<w:vanish w:val="1"/>', MARKER],
+    ['<w:vanish w:val="true"/>', MARKER],
+    ['<w:vanish w:val="on"/>', MARKER],
+    ['<w:vanish w:val="0"/>', 'visibile'],
+    ['<w:vanish w:val="false"/>', 'visibile'],
+    ['<w:vanish w:val="off"/>', 'visibile'],
+  ])('reads %s as hidden or not', async (vanish, expected) => {
+    expect(await textOfBody(`<w:p>${styledRun(vanish, 'visibile')}</w:p>`)).toBe(expected);
+  });
+
+  it('leaves out the text of a hidden run that holds a text box', async () => {
+    const text = await textOfBody(
+      `<w:p>${run('Prima ')}<w:r><w:rPr><w:vanish/></w:rPr><w:pict><w:txbxContent>` +
+        `<w:p>${run('nella casella')}</w:p></w:txbxContent></w:pict></w:r>${run(' dopo')}</w:p>`,
+    );
+    expect(text).toBe(`Prima ${MARKER} dopo`);
+  });
+
+  it('adds no marker for a hidden run without text', async () => {
+    const text = await textOfBody(
+      `<w:p>${run('Testo')}<w:r><w:rPr><w:vanish/></w:rPr></w:r></w:p>`,
+    );
+    expect(text).toBe('Testo');
+  });
+
+  it('keeps web-hidden runs and paragraphs whose mark is hidden', async () => {
+    const text = await textOfBody(
+      `<w:p>${run('Indice')}${styledRun('<w:webHidden/>', ' 12')}</w:p>` +
+        `<w:p><w:pPr><w:rPr><w:vanish/></w:rPr></w:pPr>${run('Paragrafo')}</w:p>`,
+    );
+    expect(text).toBe('Indice 12\n\nParagrafo');
   });
 
   it.each(['w', 'word'])(

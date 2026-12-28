@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Sparkles } from 'lucide-react';
+import LocalhostProxyWarning from './LocalhostProxyWarning';
 
 interface Props {
   destinationKey: string | null;
   providerText: string;
+  proxySuggestion?: string | null;
   disabled: boolean;
   pending: boolean;
   onDraft: () => void;
@@ -24,6 +26,7 @@ export default function DossierAiDraft(props: Props) {
       </h4>
       <p className="text-xs text-gray-400">{t('dossier.draft.aiHint')}</p>
       <p className="text-xs text-gray-300">{props.providerText}</p>
+      <LocalhostProxyWarning suggestion={props.proxySuggestion} />
       <div className="flex items-start gap-2">
         <input
           id="ai-consent"

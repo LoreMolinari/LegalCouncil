@@ -6,11 +6,15 @@
 
 import {
   ENV_NAMES,
-  environmentDraftingModel,
-  environmentKey,
+  environmentKeyForCall,
   loadProviderKeysIntoEnvironment,
 } from './credentials.js';
-import { readConfig, type ConfigReading } from './settings.js';
+import {
+  effectiveDraftingModel,
+  readConfig,
+  validateConfigValue,
+  type ConfigReading,
+} from './settings.js';
 import { ServiceError } from './errors.js';
 import { DEFAULT_MAX_OUTPUT_TOKENS } from './run-setup.js';
 import { OpenAICompatibleAgentProvider } from '../engine/turn-resolution.js';
@@ -64,7 +68,7 @@ export function primeProviderKeys(
 export async function draftingTargetFromSettings(
   db: Database.Database,
   log: (message: string) => void = () => {},
-  expectedDestination?: { provider: string; baseUrl: string },
+  expectedDestination?: { provider: string; baseUrl: string; model: string },
 ): Promise<DraftingTarget> {
   const settings = readConfig(db);
   const provider = settings.default_provider.value;
@@ -74,13 +78,18 @@ export async function draftingTargetFromSettings(
       : provider === 'litellm'
         ? settings.litellm_base_url.value.trim()
         : DIRECT_ENDPOINTS[provider];
+  // Stored values are not checked again on read; refuse one an earlier build accepted.
+  if (provider === 'litellm') validateConfigValue('litellm_base_url', baseUrl);
+  const model = effectiveDraftingModel(settings);
   if (
     expectedDestination &&
-    (expectedDestination.provider !== provider || expectedDestination.baseUrl !== baseUrl)
+    (expectedDestination.provider !== provider ||
+      expectedDestination.baseUrl !== baseUrl ||
+      expectedDestination.model !== model)
   ) {
     throw new ServiceError(
       'consent_required',
-      'The AI drafting destination changed. Refresh settings and confirm the current destination before trying again.',
+      'The AI drafting destination changed (provider, endpoint or model). Refresh settings and confirm the current destination before trying again.',
     );
   }
   if (provider === 'mock') return { provider, baseUrl: '', model: 'mock' };
@@ -90,7 +99,6 @@ export async function draftingTargetFromSettings(
       `AI drafting cannot use provider "${provider}". Change it in Settings or draft locally.`,
     );
   }
-  const model = environmentDraftingModel()?.trim() || settings.default_model.value.trim();
   if (!model) {
     throw new ServiceError(
       'precondition',
@@ -104,7 +112,7 @@ export async function draftingTargetFromSettings(
     );
   }
   await primeProviderKeys(db, provider, log);
-  const apiKey = environmentKey(provider);
+  const apiKey = environmentKeyForCall(provider);
   if (!apiKey && provider !== 'litellm') {
     throw new ServiceError(
       'precondition',
@@ -112,6 +120,19 @@ export async function draftingTargetFromSettings(
     );
   }
   return { provider, baseUrl, model, apiKey };
+}
+
+/**
+ * Refuses a LiteLLM model whose last segment is `mock`. The price table resolves it to the free
+ * offline entry, so a new run would estimate, reserve and record its catalogue cost as zero.
+ * Stored runs still replay: only new setups and launches call this.
+ */
+export function assertPricedProxyModel(provider: string, model: string): void {
+  if (provider === 'litellm' && model.slice(model.lastIndexOf('/') + 1) === 'mock')
+    throw new ServiceError(
+      'precondition',
+      `The LiteLLM model "${model}" matches the free offline mock price. Choose the model the proxy routes to in Settings, or use the mock provider for offline runs.`,
+    );
 }
 
 /**
@@ -154,7 +175,7 @@ function litellmModel(
   maxTokens: number,
   extraBody: Record<string, unknown> | undefined,
 ): RunModel {
-  const baseUrl = baseUrlSetting.trim();
+  const baseUrl = validateConfigValue('litellm_base_url', baseUrlSetting);
   if (!baseUrl) {
     throw new ServiceError(
       'precondition',
@@ -166,9 +187,11 @@ function litellmModel(
     baseUrl,
     model,
     // Optional: a proxy started without a master key accepts unauthenticated requests.
-    apiKey: environmentKey('litellm'),
+    apiKey: environmentKeyForCall('litellm'),
     maxTokens,
     timeoutMs: PROVIDER_CALL_TIMEOUT_MS,
+    // A redirect would resend the key and the case text to another URL.
+    rejectRedirects: true,
     // Streaming survives proxies that cut a long silent non-streaming call (an empty
     // HTTP 502 at about four minutes); the proxy still reports usage in the stream.
     stream: true,
@@ -189,7 +212,7 @@ function directModel(
       `Runs can use openai, anthropic, litellm or mock; the selected provider is "${provider}". Change it in Settings.`,
     );
   }
-  const apiKey = environmentKey(provider);
+  const apiKey = environmentKeyForCall(provider);
   if (!apiKey) {
     throw new ServiceError(
       'precondition',
@@ -203,6 +226,8 @@ function directModel(
     apiKey,
     maxTokens,
     timeoutMs: PROVIDER_CALL_TIMEOUT_MS,
+    // A redirect would resend the key and the case text to another URL.
+    rejectRedirects: true,
     // Current OpenAI models reject max_tokens.
     maxTokensField: provider === 'openai' ? 'max_completion_tokens' : 'max_tokens',
     stream: true,

@@ -166,6 +166,29 @@ describe('isolated strict v2 launch bootstrap', () => {
     }
   });
 
+  it.each([0, -1, 99_999_999])(
+    'replaces an out-of-range stored cap %d only while the row still holds it',
+    (stored) => {
+      const { db, input } = fixture();
+      try {
+        const replacing = { ...input, expectedStoredCapUsd: stored };
+        const setCap = db.prepare("UPDATE runs SET cost_cap_usd = ? WHERE id = 'root'");
+        setCap.run(stored + 1);
+        expect(() => bootstrapStrictV2Launch(db, replacing, budget, () => true)).toThrow(
+          'Pending run setup changed',
+        );
+        unchanged(db);
+        setCap.run(stored);
+        bootstrapStrictV2Launch(db, replacing, budget, () => true);
+        expect(db.prepare("SELECT status, cost_cap_usd FROM runs WHERE id = 'root'").get()).toEqual(
+          { status: 'running', cost_cap_usd: 2 },
+        );
+      } finally {
+        db.close();
+      }
+    },
+  );
+
   it('requires machine-derived checkpoints through the concrete bootstrap boundary', () => {
     const { db, input } = fixture();
     try {

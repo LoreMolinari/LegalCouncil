@@ -16,13 +16,14 @@
 import type Database from 'better-sqlite3';
 import { LegacyIsolationError } from '../types/legacy-isolation-error.js';
 import { clearErasureResidue } from './case-erasure-residue.js';
-import { claimStrictV2Execution } from './strict-v2-execution-claim.js';
+import { forgetReleaseActivity } from './run-release-activity.js';
+import { hasRunningRun } from './runs.js';
 import {
   hasPrototypeStrictRecords,
   RUN_FAMILY_CTE,
   strictV2SchemaIsUnsafe,
 } from './strict-v2-legacy-isolation.js';
-import { claimStrictV2Parent } from './strict-v2-parent-claim.js';
+import { claimStrictV2Roots, releaseStrictV2Roots } from './strict-v2-root-claims.js';
 
 type CaseErasure = 'erased' | 'not_found' | 'active';
 
@@ -31,10 +32,6 @@ interface ErasureTarget {
   column: 'id' | 'case_id' | 'run_id' | 'root_id';
   strict: boolean;
   hasChildId: boolean;
-}
-
-interface Released {
-  release(): void;
 }
 
 /** Attempt states that may still have a worker or an unsettled reservation. */
@@ -46,42 +43,32 @@ const PROTOTYPE_PREFIXES = ['strict_', 'durable_'];
  * running, `isLaunching` reports one of its runs, an attempt is not terminal, or another worker
  * holds (or this process cannot take) a strict claim on one of its roots. Throws
  * `LegacyIsolationError` when the strict schema is unsafe, evidence links the case to runs
- * outside it, or a run of another case has its parent in the case. Owns its transactions, because
- * claims cannot be taken inside one. After an erasure it truncates the -wal file and, once per
+ * outside it, or a run of another case has its parent in the case. `beforeDelete` runs in the
+ * erasing transaction just before the rows go, so it sees what another process committed first.
+ * Owns its transactions, because claims cannot be taken inside one. After an erasure it truncates the -wal file and, once per
  * database, vacuums it (see `clearErasureResidue`).
  */
 export function eraseCase(
   db: Database.Database,
   caseId: string,
   isLaunching: (runIds: readonly string[]) => boolean = () => false,
+  beforeDelete: () => void = () => {},
 ): CaseErasure {
   if (db.inTransaction) throw new Error('Case erasure must own its transaction');
   const roots = db.transaction(() => rootsToClaim(db, caseId)).deferred();
   if (roots === 'active') return 'active';
-  const claims = claimRoots(db, roots);
+  const claims = claimStrictV2Roots(db, roots);
   if (!claims) return 'active';
   let outcome: CaseErasure;
   try {
     outcome = db
-      .transaction(() => eraseInTransaction(db, caseId, new Set(roots), isLaunching))
+      .transaction(() => eraseInTransaction(db, caseId, new Set(roots), isLaunching, beforeDelete))
       .immediate();
   } finally {
-    releaseAll(claims);
+    releaseStrictV2Roots(claims);
   }
   if (outcome === 'erased') clearErasureResidue(db);
   return outcome;
-}
-
-/** A claim that fails to release stays retained by its module and only blocks its own root,
- * which is either erased or still settled. */
-function releaseAll(claims: readonly Released[]): void {
-  for (const claim of claims) {
-    try {
-      claim.release();
-    } catch {
-      // Retained until the process exits.
-    }
-  }
 }
 
 /** Roots whose claims must be held during the erasure, or `active` when one is clearly live. */
@@ -93,28 +80,12 @@ function rootsToClaim(db: Database.Database, caseId: string): string[] | 'active
   return strictRootsOf(db, runIds, targets);
 }
 
-/** Hold the execution and parent claim of every root, proving no cooperating worker holds one. */
-function claimRoots(db: Database.Database, roots: readonly string[]): Released[] | undefined {
-  // Claims need a file database; no worker can hold a claim on an in-memory one.
-  if (db.memory || roots.length === 0) return [];
-  const held: Released[] = [];
-  try {
-    for (const root of roots) {
-      held.push(claimStrictV2Execution(db, root));
-      held.push(claimStrictV2Parent(db, root));
-    }
-    return held;
-  } catch {
-    releaseAll(held);
-    return undefined;
-  }
-}
-
 function eraseInTransaction(
   db: Database.Database,
   caseId: string,
   claimed: ReadonlySet<string>,
   isLaunching: (runIds: readonly string[]) => boolean,
+  beforeDelete: () => void,
 ): CaseErasure {
   if (db.pragma('foreign_keys', { simple: true }) !== 1)
     throw new Error('Case erasure requires foreign_keys ON');
@@ -125,7 +96,9 @@ function eraseInTransaction(
   if (hasLiveRun(db, caseId, runIds, targets) || isLaunching(runIds)) return 'active';
   const roots = strictRootsOf(db, runIds, targets);
   if (!db.memory && roots.some((root) => !claimed.has(root))) return 'active';
+  beforeDelete();
   deleteRows(db, caseId, runIds, targets);
+  for (const runId of runIds) forgetReleaseActivity(db, runId);
   return 'erased';
 }
 
@@ -258,8 +231,7 @@ function hasLiveRun(
   runIds: readonly string[],
   targets: readonly ErasureTarget[],
 ): boolean {
-  if (db.prepare("SELECT 1 FROM runs WHERE case_id = ? AND status = 'running'").get(caseId))
-    return true;
+  if (hasRunningRun(db, caseId)) return true;
   if (!targets.some((target) => target.table === 'strict_v2_attempts')) return false;
   return !!db
     .prepare(

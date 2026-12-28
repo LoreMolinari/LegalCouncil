@@ -58,6 +58,8 @@ export interface ExtractedText {
   pageCount: number;
   /** Language detection hint (defaults to 'it') */
   detectedLanguage?: string;
+  /** Set when a reader of the document may not see some of the text: tiny, or white on white */
+  possiblyInvisible?: true;
   /** Whether this content was produced by an AI model */
   isAiGenerated?: boolean;
 }

@@ -540,7 +540,7 @@ Report vulnerabilities privately, as [SECURITY.md](../SECURITY.md) describes. Ne
 
 ### API Keys
 
-- **Never hardcode API keys.** Use `keytar` for OS-native keychain storage.
+- **Never hardcode API keys.** Use the `KeyStore` seam (`src/engine/providers/keychain.ts`) for OS keychain storage.
 - **Only key hashes are stored in SQLite.** Real keys stay in the OS keychain.
 - **Never log API keys.** Mask them in all output.
 

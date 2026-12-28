@@ -90,6 +90,7 @@ does not authorize production settlement.
 ### Shared redaction (`../core/redact.ts`)
 
 - `redactForStorage`: removes home paths and key-shaped strings, replaces storage errors, bounds the length of stored error text
+- `redactError`: copies an error and its causes without keys, to keep as the `cause` of another error
 
 ### In-memory run store (`tests/helpers/in-memory-store.ts`)
 

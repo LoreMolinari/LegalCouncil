@@ -18,6 +18,8 @@
  * only launch paths exercised fail before contacting a provider.
  */
 
+import { zipSync } from 'fflate';
+import { documentXml } from '../core/extractor/docx-style-fixtures.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { NDJSON_EVENT_TYPES } from '../../src/cli/output.js';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -132,6 +134,7 @@ const KEY_LIST_ITEM_KEYS = ['provider', 'label', 'key_hash', 'created_at'];
 
 let home: string;
 let attoPath: string;
+let whiteDocxPath: string;
 let blankPath: string;
 let corpusPath: string;
 let exportPath: string;
@@ -277,6 +280,9 @@ beforeAll(async () => {
   home = makeTempHome();
   attoPath = join(home, 'atto.txt');
   writeFileSync(attoPath, ATTO_TEXT, 'utf8');
+  whiteDocxPath = join(home, 'bianco.docx');
+  const white = '<w:p><w:r><w:rPr><w:color w:val="FFFFFF"/></w:rPr><w:t>Testo</w:t></w:r></w:p>';
+  writeFileSync(whiteDocxPath, zipSync({ 'word/document.xml': Buffer.from(documentXml(white)) }));
   // A file with no extractable text stands in for a scanned PDF.
   blankPath = join(home, 'blank.txt');
   writeFileSync(blankPath, '   \n', 'utf8');
@@ -448,6 +454,21 @@ describe('cases', () => {
       human: [/^Document uploaded: atto\.txt \(\d+ B\) \[attore \/ claim\]$/m],
     },
     {
+      name: 'cases upload warns about text that may be invisible',
+      args: () => [
+        'cases',
+        'upload',
+        CHAIN_CASE,
+        whiteDocxPath,
+        '--side',
+        'attore',
+        '--classification',
+        'claim',
+      ],
+      exit: 0,
+      human: [/^Document uploaded: bianco\.docx /m, /^Warning: .* may be invisible to a reader/m],
+    },
+    {
       name: 'cases upload --ndjson emits document_uploaded',
       args: () => [
         '--ndjson',
@@ -472,6 +493,7 @@ describe('cases', () => {
             'side',
             'classification',
             'size_bytes',
+            'warnings',
           ],
         },
       ],

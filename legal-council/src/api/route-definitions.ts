@@ -22,7 +22,7 @@ export interface RouteContext {
 
 type Reply =
   | { status: number; body: unknown }
-  | { status: number; text: string; contentType: string }
+  | { status: number; text: string; contentType: string; filename?: string }
   | { status: number; binary: Buffer; contentType: string; filename: string };
 
 export type Handler = (ctx: RouteContext) => Promise<Reply> | Reply;

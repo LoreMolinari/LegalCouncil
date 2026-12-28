@@ -2,8 +2,9 @@ import type Database from 'better-sqlite3';
 import { ownerPidIsProvablyDead } from './process-liveness.js';
 import { STRICT_V2_VERSION16_EXPECTATIONS } from './strict-v2-attempt-migration.js';
 import { assertStrictV2VersionedSchema } from './strict-v2-versioned-schema.js';
-import { strictV2Write } from './strict-v2-connection.js';
-import { canonicalJson, canonicalJsonSha256 } from './strict-v2-canonical.js';
+import { assertStrictV2Transaction, strictV2Write } from './strict-v2-connection.js';
+import { canonicalJsonSha256 } from './strict-v2-canonical.js';
+import { insertStrictV2RootEvent, STRICT_V2_RECOVERY_PREFIX } from './strict-v2-root-event.js';
 
 interface StrictV2DeadOwnerObservation {
   rootId: string;
@@ -86,7 +87,7 @@ function appendOrphanEvidence(
   endedAt: string,
 ): void {
   const kind = 'drain';
-  const operationId = `recovery-v2:${canonicalJsonSha256([
+  const operationId = `${STRICT_V2_RECOVERY_PREFIX}${canonicalJsonSha256([
     observed.rootId,
     observed.generation,
     observed.rootRevision,
@@ -103,36 +104,7 @@ function appendOrphanEvidence(
     arguments: { state: 'orphaned' },
     child: null,
   };
-  const bytes = Buffer.from(canonicalJson(envelope));
-  const hash = canonicalJsonSha256(envelope);
-  db.prepare(
-    `INSERT INTO main.strict_v2_journal (root_id, root_revision, protocol_version,
-           operation_id, operation_type, generation, arguments_bytes, arguments_sha256, created_at)
-           VALUES (?, ?, 2, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    observed.rootId,
-    observed.rootRevision + 1,
-    operationId,
-    kind,
-    observed.generation,
-    bytes,
-    hash,
-    endedAt,
-  );
-  db.prepare(
-    `INSERT INTO main.strict_v2_operation_receipts (operation_id, root_id, generation,
-           kind, arguments_bytes, arguments_sha256, result_bytes, result_sha256)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-  ).run(
-    operationId,
-    observed.rootId,
-    observed.generation,
-    kind,
-    bytes,
-    hash,
-    Buffer.from('null'),
-    canonicalJsonSha256(null),
-  );
+  insertStrictV2RootEvent(db, observed.rootRevision + 1, envelope, endedAt);
 }
 
 function fenceAttempt(
@@ -162,6 +134,12 @@ function fenceAttempt(
     )
     .run(observed.rootRevision + 1, observed.rootId, observed.rootRevision, observed.generation);
   if (attempt.changes !== 1 || root.changes !== 1) throw new Error('Strict v2 recovery conflict');
+}
+
+function writeFence(db: Database.Database, observed: StrictV2DeadOwnerObservation): void {
+  const endedAt = new Date().toISOString();
+  appendOrphanEvidence(db, observed, endedAt);
+  fenceAttempt(db, observed, endedAt);
 }
 
 /** Fence only: the running root and its full budget reservation remain in place. */
@@ -199,9 +177,23 @@ export function recoverStrictV2DeadOwner(
     )
       return false;
     if (!ownerPidIsProvablyDead(observed.workerPid)) return false;
-    const endedAt = new Date().toISOString();
-    appendOrphanEvidence(db, observed, endedAt);
-    fenceAttempt(db, observed, endedAt);
+    writeFence(db, observed);
     return true;
   });
+}
+
+/**
+ * The same fence inside a transaction the caller owns, for a caller that ends the run with it.
+ * Returns false when the active attempt is not a running one whose worker is provably dead.
+ */
+export function fenceStrictV2DeadOwnerInTransaction(
+  db: Database.Database,
+  rootId: string,
+): boolean {
+  assertStrictV2Transaction(db);
+  const current = readObservation(db, rootId);
+  if (!current || current.rootRevision >= Number.MAX_SAFE_INTEGER) return false;
+  if (!ownerPidIsProvablyDead(current.workerPid)) return false;
+  writeFence(db, current);
+  return true;
 }

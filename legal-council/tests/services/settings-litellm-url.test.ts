@@ -1,7 +1,12 @@
 import type Database from 'better-sqlite3';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { closeDb, openTestDb } from '../../src/db/index.js';
-import { readConfig, settingsView, validateConfigValue } from '../../src/services/settings.js';
+import {
+  CONFIG_KEYS,
+  readConfig,
+  settingsView,
+  validateConfigValue,
+} from '../../src/services/settings.js';
 import { createApiServer } from '../../src/api/server.js';
 
 describe('litellm_base_url validation', () => {
@@ -107,5 +112,60 @@ describe('LC_CONFIG_LITELLM_BASE_URL environment override', () => {
   it('keeps the mock provider override that demo and end-to-end runs use', () => {
     vi.stubEnv('LC_CONFIG_DEFAULT_PROVIDER', 'mock');
     expect(readConfig(db).default_provider).toEqual({ value: 'mock', source: 'environment' });
+  });
+});
+
+describe('litellm_base_url characters that change the request target', () => {
+  it.each([
+    'http://127.0.0.1:4000/admin/x#',
+    'http://127.0.0.1:4000/admin/x?',
+    'http://127.0.0.1:4000/admin/x?a=1',
+    'http://127.0.0.1:4000\\admin\\x',
+    'http://127.0.0.1:4000/v\t1',
+    'http://127.0.0.1:4000/v\u00001',
+    'http://127.0.0.1:4000/v\n1',
+    `https://proxy.example/${'a'.repeat(2048)}`,
+  ])('refuses case %#', (url) => {
+    expect(() => validateConfigValue('litellm_base_url', url)).toThrow(/Invalid litellm_base_url/);
+  });
+
+  it('keeps a proxy path prefix valid', () => {
+    expect(validateConfigValue('litellm_base_url', 'http://127.0.0.1:4000/litellm/v1')).toBe(
+      'http://127.0.0.1:4000/litellm/v1',
+    );
+  });
+});
+
+describe('the drafting model in the settings view', () => {
+  let db: Database.Database;
+
+  beforeEach(() => {
+    db = openTestDb();
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    closeDb();
+  });
+
+  it('shows LEGAL_COUNCIL_MODEL over default_model, and mock for the mock provider', () => {
+    vi.stubEnv('LC_CONFIG_DEFAULT_PROVIDER', 'openai');
+    vi.stubEnv('LC_CONFIG_DEFAULT_MODEL', 'run-model');
+    expect(settingsView(db).drafting_model).toBe('run-model');
+    vi.stubEnv('LEGAL_COUNCIL_MODEL', 'draft-model');
+    expect(settingsView(db).drafting_model).toBe('draft-model');
+    vi.stubEnv('LC_CONFIG_DEFAULT_PROVIDER', 'mock');
+    expect(settingsView(db).drafting_model).toBe('mock');
+  });
+});
+
+describe('the recommended LiteLLM address', () => {
+  it('suggests 127.0.0.1 rather than localhost, in the description and in errors', () => {
+    const entry = CONFIG_KEYS.find((e) => e.key === 'litellm_base_url');
+    expect(entry?.description).toContain('http://127.0.0.1:4000');
+    expect(entry?.description).not.toContain('http://localhost');
+    expect(() => validateConfigValue('litellm_base_url', 'ftp://proxy')).toThrow(
+      /e\.g\. http:\/\/127\.0\.0\.1:4000/,
+    );
   });
 });

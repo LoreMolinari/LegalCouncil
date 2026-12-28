@@ -95,6 +95,28 @@ describe('readDevToken', () => {
     expect(page.sessionStorage.items.size).toBe(0);
   });
 
+  it.each([400, 413])(
+    'forgets the stored key when the server rejects it with %i',
+    async (status) => {
+      const fetchImpl = vi.fn(async () => ({ ok: false, status, json: async () => null }));
+      const page = linkPage(
+        '',
+        '/',
+        '',
+        memoryStorage({ 'legal-council.gui-key': 'k'.repeat(2048) }),
+      );
+      await expect(readDevToken(asFetch(fetchImpl), page)).resolves.toBeNull();
+      expect(page.sessionStorage.items.size).toBe(0);
+    },
+  );
+
+  it('keeps the stored key when the server fails with a 5xx', async () => {
+    const fetchImpl = vi.fn(async () => ({ ok: false, status: 503, json: async () => null }));
+    const page = linkPage('', '/', '', memoryStorage({ 'legal-council.gui-key': 'k3y' }));
+    await expect(readDevToken(asFetch(fetchImpl), page)).resolves.toBeNull();
+    expect(page.sessionStorage.getItem('legal-council.gui-key')).toBe('k3y');
+  });
+
   it('keeps the stored key when the server is only unreachable', async () => {
     const fetchImpl = vi.fn(async () => {
       throw new Error('offline');
