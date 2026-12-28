@@ -2,6 +2,7 @@ import type { KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError, type SettingsView } from '@/lib/api';
 import { useEngineSettings, type EngineField } from '@/hooks/useEngineSettings';
+import LocalhostProxyWarning from './LocalhostProxyWarning';
 import { ErrorNotice, FieldError } from './ui';
 
 interface EngineSettingsFieldsProps {
@@ -27,19 +28,21 @@ function blurOnEnter(e: KeyboardEvent<HTMLInputElement>): void {
 function LitellmUrlField({
   editor,
   id,
-  disabled,
+  view,
   error,
   describedBy,
   environmentHint,
 }: {
   editor: ReturnType<typeof useEngineSettings>;
   id: string;
-  disabled: boolean;
+  view: SettingsView;
   error: string | null;
   describedBy: string | undefined;
   environmentHint: JSX.Element | null;
 }): JSX.Element {
   const { t } = useTranslation();
+  const suggestion = view.litellm_base_url_suggestion;
+  const warningId = suggestion ? `${id}-localhost` : undefined;
   return (
     <div className="space-y-1.5">
       <label htmlFor={id} className="text-xs text-gray-400">
@@ -49,7 +52,7 @@ function LitellmUrlField({
         id={id}
         type="url"
         value={editor.litellmUrl}
-        disabled={disabled}
+        disabled={view.config_sources.litellm_base_url === 'environment'}
         onChange={(e) => editor.setLitellmUrlDraft(e.target.value)}
         onBlur={() => void editor.commitLitellmUrl()}
         onKeyDown={blurOnEnter}
@@ -57,11 +60,12 @@ function LitellmUrlField({
         placeholder="http://127.0.0.1:4000"
         spellCheck={false}
         aria-invalid={error !== null}
-        aria-describedby={describedBy}
+        aria-describedby={[describedBy, warningId].filter(Boolean).join(' ') || undefined}
       />
       <p id={`${id}-hint`} className="text-xs text-gray-500">
         {t('settings.serverSettings.litellmBaseUrlHint')}
       </p>
+      <LocalhostProxyWarning id={warningId} suggestion={suggestion} />
       {environmentHint}
       <FieldError id={`${id}-error`} message={error} />
     </div>
@@ -158,7 +162,7 @@ export function EngineSettingsFields({
         <LitellmUrlField
           editor={editor}
           id={ids.url}
-          disabled={view.config_sources.litellm_base_url === 'environment'}
+          view={view}
           error={fieldError('litellm_base_url')}
           describedBy={describedBy('litellm_base_url', ids.url, `${ids.url}-hint`)}
           environmentHint={environmentHint('litellm_base_url', ids.url)}

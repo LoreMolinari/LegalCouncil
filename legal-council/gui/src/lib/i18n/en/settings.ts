@@ -31,6 +31,8 @@ export default {
       litellmBaseUrl: 'LiteLLM proxy URL',
       litellmBaseUrlHint:
         'For example http://127.0.0.1:4000. Use 127.0.0.1 rather than localhost: localhost can reach another program listening on ::1. A proxy cannot guarantee where the underlying model runs.',
+      litellmLocalhostWarning:
+        'The LiteLLM proxy URL uses localhost, which can reach another program listening on the same port of the other loopback address (127.0.0.1 or ::1). That program would receive the case data and the proxy key. Use {{suggestion}} instead.',
       engineSavedOnChange:
         'Provider, model and proxy URL are saved as soon as you change them. Runs launched afterwards use them.',
       engineSaving: 'Saving…',

@@ -222,6 +222,16 @@ describe('DossierEditor', () => {
     );
   });
 
+  it('warns about a localhost proxy next to the drafting consent', async () => {
+    vi.mocked(api.getSettings).mockResolvedValue({
+      config: { default_provider: 'litellm', litellm_base_url: 'http://localhost:4000' },
+      drafting_model: 'test',
+      litellm_base_url_suggestion: 'http://127.0.0.1:4000',
+    } as Awaited<ReturnType<typeof api.getSettings>>);
+    renderEditor();
+    expect(await screen.findByText(/Use http:\/\/127\.0\.0\.1:4000 instead/)).toBeTruthy();
+  });
+
   it.each([
     ['openai', '', 'https://api.openai.com/v1'],
     ['anthropic', '', 'https://api.anthropic.com/v1'],

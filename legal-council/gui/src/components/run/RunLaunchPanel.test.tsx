@@ -46,6 +46,7 @@ function settingsView(config: Partial<SettingsView['config']>): SettingsView {
     config_sources: {},
     disclaimer_acknowledged: false,
     drafting_model: 'model-now',
+    litellm_base_url_suggestion: null,
     providers: [],
   };
 }
@@ -102,6 +103,20 @@ describe('RunLaunchPanel', () => {
     await waitFor(() => expect(screen.getAllByText(/\$7\.25/).length).toBeGreaterThan(0));
     expect(screen.queryByText(/\$1\.50/)).toBeNull();
     expect(api.estimatePendingRun).toHaveBeenCalledWith('run-1');
+  });
+
+  it.each([
+    ['litellm', true],
+    ['openai', false],
+  ])('with %s selected, warns about a localhost proxy: %s', async (provider, warned) => {
+    vi.mocked(api.getSettings).mockResolvedValue({
+      ...settingsView({ default_provider: provider, litellm_base_url: 'http://localhost:4000' }),
+      litellm_base_url_suggestion: 'http://127.0.0.1:4000',
+    });
+    renderPanel();
+    await waitFor(() => expect(confirmBox().disabled).toBe(false));
+    const warning = screen.queryByText(/Use http:\/\/127\.0\.0\.1:4000 instead/);
+    expect(warning !== null).toBe(warned);
   });
 
   it('sends the displayed provider, model and endpoint with the confirmation', async () => {

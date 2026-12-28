@@ -327,4 +327,6 @@ export interface SettingsView {
   disclaimer_acknowledged: boolean;
   /** services/settings.ts effectiveDraftingModel: the model AI drafting calls (`mock` for mock). */
   drafting_model: string;
+  /** The address to use instead when the LiteLLM proxy URL uses `localhost`; otherwise null. */
+  litellm_base_url_suggestion: string | null;
 }

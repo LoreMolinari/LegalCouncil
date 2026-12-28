@@ -45,6 +45,7 @@ function settingsView(config: Partial<SettingsView['config']> = {}): SettingsVie
     config_sources: {},
     disclaimer_acknowledged: false,
     drafting_model: 'gpt-test',
+    litellm_base_url_suggestion: null,
     providers: [],
   };
 }

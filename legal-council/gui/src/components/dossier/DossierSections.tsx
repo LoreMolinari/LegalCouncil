@@ -184,6 +184,7 @@ interface DossierDraftPanelsProps {
   dossier: Dossier;
   destinationKey: string | null;
   providerText: string;
+  proxySuggestion: string | null | undefined;
   aiDisabled: boolean;
   busy: boolean;
   pending: DossierActionKind | null;
@@ -196,6 +197,7 @@ export function DossierDraftPanels({
   dossier,
   destinationKey,
   providerText,
+  proxySuggestion,
   aiDisabled,
   busy,
   pending,
@@ -225,6 +227,7 @@ export function DossierDraftPanels({
         key={JSON.stringify([caseId, destinationKey])}
         destinationKey={destinationKey}
         providerText={providerText}
+        proxySuggestion={proxySuggestion}
         disabled={aiDisabled}
         pending={pending === 'ai'}
         onDraft={onAiDraft}

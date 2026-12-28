@@ -60,7 +60,9 @@ function describeDraftDestination(
         model: model || t('dossier.draft.modelMissing'),
       })
     : t('dossier.draft.aiProviderUnknown');
-  return { baseUrl, model, destinationKey, destination, providerText };
+  const proxySuggestion =
+    config?.default_provider === 'litellm' ? view?.litellm_base_url_suggestion : null;
+  return { baseUrl, model, destinationKey, destination, providerText, proxySuggestion };
 }
 
 async function requestDossierDraft(
@@ -206,6 +208,7 @@ function DossierBody({
           dossier={dossier}
           destinationKey={c.dest.destinationKey}
           providerText={c.dest.providerText}
+          proxySuggestion={c.dest.proxySuggestion}
           aiDisabled={aiDisabled}
           busy={c.action.busy}
           pending={c.action.pending}

@@ -108,6 +108,7 @@ const settings: SettingsView = {
   config_sources: {},
   disclaimer_acknowledged: false,
   drafting_model: 'gpt-test',
+  litellm_base_url_suggestion: null,
   providers: [{ id: 'openai', key_configured: false, source: 'none' }],
 };
 
