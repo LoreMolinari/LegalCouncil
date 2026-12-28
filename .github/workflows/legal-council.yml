@@ -47,10 +47,6 @@ jobs:
       - name: Install npm 11
         run: npm install -g npm@11.16.0
 
-      # keytar builds against libsecret on Linux.
-      - name: Install native build dependencies
-        run: sudo apt-get update && sudo apt-get install -y libsecret-1-dev
-
       - name: Install dependencies (lockfile)
         run: npm ci
 
@@ -213,8 +209,6 @@ jobs:
             legal-council/gui/package-lock.json
       - name: Install npm 11
         run: npm install -g npm@11.16.0
-      - name: Install native build dependencies
-        run: sudo apt-get update && sudo apt-get install -y libsecret-1-dev
       - name: Install core dependencies
         run: npm ci
       - name: Build core CLI
@@ -277,9 +271,6 @@ jobs:
       # unreviewed install scripts; engines also refuses it. Node 22 ships npm 10.
       - name: Install npm 11
         run: npm install -g npm@11.16.0
-
-      - name: Install native build dependencies
-        run: sudo apt-get update && sudo apt-get install -y libsecret-1-dev
 
       - name: Install dependencies (lockfile)
         run: npm ci

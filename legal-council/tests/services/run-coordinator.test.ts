@@ -21,7 +21,7 @@ import { listOutcomes } from '../../src/services/run-reads.js';
 import { ServiceError } from '../../src/services/errors.js';
 import { readConfig, resetConfigValue, setConfigValue } from '../../src/services/settings.js';
 import { ENV_NAMES, storeProviderKey } from '../../src/services/credentials.js';
-import { keytarKeyStore, setKeyStore } from '../../src/engine/providers/keychain.js';
+import { osKeychainStore, setKeyStore } from '../../src/engine/providers/keychain.js';
 import { createLockedStore, createMemoryStore } from '../helpers/key-stores.js';
 import { startLegacyLaunch } from '../helpers/legacy-launch.js';
 
@@ -287,7 +287,7 @@ describe('run-coordinator interface', () => {
       );
       expect(getRunById(db, run.id)?.status).toBe('pending');
     } finally {
-      setKeyStore(keytarKeyStore);
+      setKeyStore(osKeychainStore);
       setConfigValue(db, 'default_provider', savedProvider);
       setConfigValue(db, 'default_model', savedModel);
       if (savedEnv === undefined) delete process.env[envName];
@@ -326,7 +326,7 @@ describe('run-coordinator interface', () => {
       expect(logs.join('\n')).toContain('Could not read the OS keychain for anthropic');
       expect(getRunById(db, run.id)?.status).toBe('pending');
     } finally {
-      setKeyStore(keytarKeyStore);
+      setKeyStore(osKeychainStore);
       setConfigValue(db, 'default_provider', savedProvider);
       setConfigValue(db, 'default_model', savedModel);
       if (savedOpenai === undefined) delete process.env[openaiEnv];
@@ -358,7 +358,7 @@ describe('run-coordinator interface', () => {
       // Priming ran for the sampled provider before the model check refused the launch.
       expect(process.env[envName]).toBe('sk-ant-same-reading');
     } finally {
-      setKeyStore(keytarKeyStore);
+      setKeyStore(osKeychainStore);
       setConfigValue(db, 'default_provider', savedProvider);
       setConfigValue(db, 'default_model', savedModel);
       if (savedEnv === undefined) delete process.env[envName];

@@ -2,13 +2,14 @@
 // Legal Council — OS Keychain Access
 // ============================================================================
 // The KeyStore seam for provider API keys. The default store is the OS keychain
-// through keytar (service "legal-council", one account per provider family).
+// through @napi-rs/keyring (service "legal-council", one account per provider family).
 // Tests inject an in-memory store with setKeyStore.
 //
 // Only src/services/credentials.ts calls the store. Nothing else reads or writes
 // provider secrets. SQLite keeps a hash and a label, never the key.
 // ============================================================================
 
+import type { AsyncEntry } from '@napi-rs/keyring';
 import type { ProviderFamily } from './types.js';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
@@ -41,9 +42,7 @@ export class KeychainError extends Error {
   }
 }
 
-// ─── Keytar Loader (lazy) ────────────────────────────────────────────────────
-
-let _keytar: typeof import('keytar') | null = null;
+// ─── Native Module (lazy) ────────────────────────────────────────────────────
 
 /**
  * Set by the test setup and inherited by every process a test spawns, so no test can read, write
@@ -51,25 +50,30 @@ let _keytar: typeof import('keytar') | null = null;
  */
 const FORBID_ENV = 'LC_TEST_FORBID_OS_KEYCHAIN';
 
-/** keytar, or null when the native module cannot be loaded (the keychain is then unavailable). */
-async function loadKeytar(): Promise<typeof import('keytar') | null> {
+/**
+ * The library's async entry class, whose calls run off the main thread: an unlock prompt does not
+ * block the server. Null when the native module cannot be loaded (the keychain is then unavailable).
+ */
+async function loadEntryClass(): Promise<typeof AsyncEntry | null> {
   if (process.env[FORBID_ENV]) {
     throw new Error(
       `${FORBID_ENV} is set: tests must inject a KeyStore instead of the OS keychain`,
     );
   }
-  if (_keytar) return _keytar;
   try {
-    // keytar is CommonJS: under ESM the functions sit on `default`, not on the namespace.
-    const mod = (await import('keytar')) as typeof import('keytar') & {
-      default?: typeof import('keytar');
-    };
-    _keytar = mod.default ?? mod;
-    return _keytar;
+    return (await import('@napi-rs/keyring')).AsyncEntry;
   } catch {
-    // Not an error to report: without keytar there is no keychain, which each method handles below.
+    // Not an error to report: without the module there is no keychain, which each method handles below.
     return null;
   }
+}
+
+/**
+ * One provider's entry. On Linux the library would fall back to the kernel keyring, which loses its
+ * keys at a restart, so the Secret Service is required and opening the entry throws without it.
+ */
+function openEntry(Entry: typeof AsyncEntry, provider: ProviderFamily): AsyncEntry {
+  return new Entry(KEYCHAIN_SERVICE, provider, { linux: { store: 'secret-service' } });
 }
 
 function describeCause(cause: unknown): string {
@@ -79,16 +83,16 @@ function describeCause(cause: unknown): string {
 // ─── Default Store ───────────────────────────────────────────────────────────
 
 /**
- * The OS keychain. When keytar cannot be loaded, get returns undefined, set throws
+ * The OS keychain. When its native module cannot be loaded, get returns undefined, set throws
  * and delete does nothing. A missing key reads as undefined and deletes as a no-op.
- * Any failure keytar reports (a locked, denied or unreachable keychain) is a KeychainError.
+ * Any failure the keychain reports (it is locked, denied or unreachable) is a KeychainError.
  */
-export const keytarKeyStore: KeyStore = {
+export const osKeychainStore: KeyStore = {
   async get(provider) {
-    const kt = await loadKeytar();
-    if (!kt) return undefined;
+    const Entry = await loadEntryClass();
+    if (!Entry) return undefined;
     try {
-      return (await kt.getPassword(KEYCHAIN_SERVICE, provider)) ?? undefined;
+      return (await openEntry(Entry, provider).getPassword()) ?? undefined;
     } catch (cause) {
       throw new KeychainError(
         provider,
@@ -99,10 +103,10 @@ export const keytarKeyStore: KeyStore = {
   },
 
   async set(provider, key) {
-    const kt = await loadKeytar();
-    if (!kt) throw new KeychainError(provider, `Keychain unavailable for ${provider}.`);
+    const Entry = await loadEntryClass();
+    if (!Entry) throw new KeychainError(provider, `Keychain unavailable for ${provider}.`);
     try {
-      await kt.setPassword(KEYCHAIN_SERVICE, provider, key);
+      await openEntry(Entry, provider).setPassword(key);
     } catch (cause) {
       throw new KeychainError(
         provider,
@@ -113,11 +117,11 @@ export const keytarKeyStore: KeyStore = {
   },
 
   async delete(provider) {
-    const kt = await loadKeytar();
-    if (!kt) return;
+    const Entry = await loadEntryClass();
+    if (!Entry) return;
     try {
       // Resolves to false when there is no entry, which needs no handling.
-      await kt.deletePassword(KEYCHAIN_SERVICE, provider);
+      await openEntry(Entry, provider).deletePassword();
     } catch (cause) {
       throw new KeychainError(
         provider,
@@ -128,14 +132,14 @@ export const keytarKeyStore: KeyStore = {
   },
 };
 
-let activeStore: KeyStore = keytarKeyStore;
+let activeStore: KeyStore = osKeychainStore;
 
 /** The store credentials.ts reads and writes. */
 export function getKeyStore(): KeyStore {
   return activeStore;
 }
 
-/** Replace the store. Tests pass an in-memory store; pass keytarKeyStore to restore the default. */
+/** Replace the store. Tests pass an in-memory store; pass osKeychainStore to restore the default. */
 export function setKeyStore(store: KeyStore): void {
   activeStore = store;
 }

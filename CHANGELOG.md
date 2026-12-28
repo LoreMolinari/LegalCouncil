@@ -21,6 +21,8 @@ First public version (planned as 0.1.0).
 - `runs launch` without `--yes` shows the provider, model, endpoint and cap, then asks you to type the cap. Without a terminal it refuses, so scripts need `--yes`.
 - AI drafting asks you to confirm the model as well as the provider and endpoint. The command line needs `--expected-model`, and the API needs `expected_model`.
 - The API refuses a transcript `limit` outside 1 to 1000 instead of adjusting it.
+- Provider keys may have to be entered again: the OS keychain is now read through another library, and stored keys are not copied. You can delete the old `legal-council` entries in the system's keychain tool.
+- Installing on Linux no longer needs the `libsecret` development package. Storing a key still needs a running Secret Service, such as GNOME Keyring or KWallet.
 - `lc serve` names runs that still hold their budget after their process ended.
 
 ### Security

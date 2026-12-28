@@ -7,7 +7,11 @@
 import { describe, it, expect, beforeAll, afterAll, afterEach, vi } from 'vitest';
 import { openTestDb, closeDb } from '../../src/db/index.js';
 import { getApiKeyByProvider } from '../../src/db/api_keys.js';
-import { setKeyStore, keytarKeyStore, KeychainError } from '../../src/engine/providers/keychain.js';
+import {
+  setKeyStore,
+  osKeychainStore,
+  KeychainError,
+} from '../../src/engine/providers/keychain.js';
 import {
   hasStoredKey,
   hashKey,
@@ -88,7 +92,7 @@ describe('Key handling', () => {
   });
 
   afterAll(() => {
-    setKeyStore(keytarKeyStore);
+    setKeyStore(osKeychainStore);
     closeDb();
     if (savedLiteLLMKey === undefined) delete process.env.LITELLM_API_KEY;
     else process.env.LITELLM_API_KEY = savedLiteLLMKey;

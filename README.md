@@ -37,8 +37,6 @@ npm run setup:all
 npm run demo
 ```
 
-On Linux, install the `libsecret` development package first (`libsecret-1-dev` on Debian and Ubuntu), because the OS keychain module needs it.
-
 The demo opens the browser with sample cases. It uses an offline mock provider without changing your saved provider settings. It adds demo cases to the local Legal Council database. To open the app without adding demo cases, run `npm run start` instead.
 
 ## Documentation

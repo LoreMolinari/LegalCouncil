@@ -4,7 +4,7 @@
  */
 
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { keytarKeyStore, setKeyStore } from '../../src/engine/providers/keychain.js';
+import { osKeychainStore, setKeyStore } from '../../src/engine/providers/keychain.js';
 import { createLockedStore, createMemoryStore } from '../helpers/key-stores.js';
 
 // The keychain is replaced by an in-memory store, so the tests never touch the real one.
@@ -46,7 +46,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  setKeyStore(keytarKeyStore);
+  setKeyStore(osKeychainStore);
   await server.close();
   closeDb();
   if (savedLiteLLMKey === undefined) delete process.env.LITELLM_API_KEY;

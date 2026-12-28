@@ -7,7 +7,6 @@ In messages, `lc` means `node dist/cli/index.js`, run from `legal-council/`.
 | Problem | Solution |
 | --- | --- |
 | `npm` stops with `EBADENGINE` | Use Node.js 22.13 or later, or 24, and npm 11.16.0 or later. Run `nvm use` in `legal-council/`, then `npm install -g npm@11`. Node.js 25 and later are not supported |
-| `keytar` does not build on Linux | Install the `libsecret` development package (`libsecret-1-dev` on Debian and Ubuntu), then install again |
 | An error contains `NODE_MODULE_VERSION` | The database module was built for another Node.js version. Select the version from `.nvmrc` and run `npm ci` again |
 | `GUI build not available` | Run `npm run build:gui`, or `npm run setup:all` from the repository root |
 
@@ -34,7 +33,7 @@ In messages, `lc` means `node dist/cli/index.js`, run from `legal-council/`.
 | --- | --- |
 | `No model is selected` | Set a default model in Settings, or run `config set default_model <model>` |
 | `No ... key is configured` | Run `keys set <provider>`, or set the provider's environment variable |
-| The OS keychain is unavailable | Unlock the keychain and try again, or use the environment variable for this session |
+| The OS keychain is unavailable | Unlock the keychain and try again, or use the environment variable for this session. On Linux, a Secret Service such as GNOME Keyring or KWallet must be running |
 | `LiteLLM is selected but no proxy URL is set` | Set the proxy URL in Settings, or run `config set litellm_base_url <url>` |
 | A setting cannot be edited in the page | An environment variable controls it. Remove the variable and restart the server |
 

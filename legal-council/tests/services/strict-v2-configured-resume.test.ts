@@ -14,7 +14,7 @@ import { publishStrictV2Drain } from '../../src/db/strict-v2-drain.js';
 import { createStrictV2InitialHistory } from '../../src/db/strict-v2-journal.js';
 import { decideStrictV2Admission } from '../../src/db/strict-v2-admission.js';
 import { calculateCallCost } from '../../src/engine/providers/cost.js';
-import { keytarKeyStore, setKeyStore } from '../../src/engine/providers/keychain.js';
+import { osKeychainStore, setKeyStore } from '../../src/engine/providers/keychain.js';
 import { createMachineState } from '../../src/engine/state-machine.js';
 import { freezeStrictV2ProxyPricing } from '../../src/engine/strict-v2-pricing.js';
 import { save } from '../../src/engine/strict-worker-state.js';
@@ -65,7 +65,7 @@ const parentDeathPath = fileURLToPath(
 );
 
 afterEach(() => {
-  setKeyStore(keytarKeyStore);
+  setKeyStore(osKeychainStore);
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
 });

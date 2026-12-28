@@ -42,7 +42,7 @@ Everything is under `~/.legal-council/`, which only your user can open.
 | `documents/<case>/` | Copies of the uploaded files |
 | `api-token` | Token for the local API and `room` commands. Treat it as a password |
 
-Provider keys are not in this folder. They are in the OS keychain under the service name `legal-council`.
+Provider keys are not in this folder. They are in the OS keychain under the service name `legal-council`. On Linux, that is the Secret Service (for example GNOME Keyring or KWallet).
 
 To start again from nothing, stop Legal Council and move the folder away. This removes every case from the app, so [make a backup](privacy.md#back-up-the-database) first.
 

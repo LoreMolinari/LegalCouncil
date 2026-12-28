@@ -23,6 +23,12 @@ A key must be printable ASCII with no spaces or line breaks, at most 1024 charac
 
 Do not pass a raw key as a command argument. If the keychain is unavailable, supply the provider's environment variable for the session. Use `node dist/cli/index.js config show` to check the active settings.
 
+## Enter keys again after an update
+
+Legal Council now uses another library for the OS keychain, and nothing is copied from the old entries. On Windows and Linux it does not find keys stored by an earlier version, and on macOS you may be asked to allow access. If a key is not found, enter it again in Settings or with `node dist/cli/index.js keys set <provider>`.
+
+You can then delete the old entries in the system's keychain tool: Keychain Access on macOS, Credential Manager on Windows, or Passwords and Keys (Seahorse) or KWalletManager on Linux. Look for the name `legal-council`. If you delete the new entry too, enter the key again.
+
 ## Confirm disclosure for AI drafting
 
 The default dossier draft runs locally. Use `--ai` to review the provider, endpoint and model before sending extracted document text. The following command displays the destination and exits without drafting when you have not confirmed it:
