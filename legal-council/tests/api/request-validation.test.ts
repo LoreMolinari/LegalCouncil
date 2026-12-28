@@ -231,6 +231,26 @@ describe('transcript paging validation', () => {
     }
     expect((await call('GET', `/runs/${run.id}/transcript?offset=0&limit=5`)).status).toBe(200);
   });
+
+  it('refuses a limit that is not an integer from 1 to 1000', async () => {
+    const run = (await call('GET', '/cases/civil-case/runs')).json.runs[0];
+    for (const limit of ['0', '-1', '1001', '99999', '', ' ', 'abc', '2.5', '1e3', '0x10']) {
+      for (const cursor of ['offset=0', 'after=0']) {
+        const res = await call('GET', `/runs/${run.id}/transcript?${cursor}&limit=${limit}`);
+        expect(res.status, `${cursor} limit=${limit}`).toBe(400);
+        expect(res.json.error).toMatchObject({
+          code: 'validation_failed',
+          message: 'limit must be an integer from 1 to 1000',
+        });
+      }
+    }
+    for (const limit of ['1', '1000']) {
+      const res = await call('GET', `/runs/${run.id}/transcript?limit=${limit}`);
+      expect(res.status, limit).toBe(200);
+      expect(res.json.limit).toBe(Number(limit));
+    }
+    expect((await call('GET', `/runs/${run.id}/transcript`)).json.limit).toBe(200);
+  });
 });
 
 describe('upload filename', () => {

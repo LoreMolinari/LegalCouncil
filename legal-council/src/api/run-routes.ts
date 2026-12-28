@@ -46,6 +46,15 @@ function transcriptPosition(raw: string, name: string): number {
   return value;
 }
 
+/** The page size: absent means 200; anything but a decimal integer from 1 to 1000 is refused. */
+function transcriptLimit(raw: string | null): number {
+  if (raw === null) return 200;
+  const value = Number(raw);
+  if (!/^\d+$/.test(raw) || value < 1 || value > 1000)
+    throw new HttpError(400, 'validation_failed', 'limit must be an integer from 1 to 1000');
+  return value;
+}
+
 function expectedDestination(body: Record<string, unknown>): LaunchDestination {
   if (
     body.expected_provider === undefined &&
@@ -128,9 +137,7 @@ export const RUN_ROUTES: readonly RouteDefinition[] = [
     body: { results: runReads.getRunResults(ctx.db, ctx.params.runId, ctx.registry) },
   })),
   route('GET', '/runs/:runId/transcript', (ctx) => {
-    const limit = Math.min(Math.max(Number(ctx.query.get('limit') ?? 200), 1), 1000);
-    if (!Number.isInteger(limit))
-      throw new HttpError(400, 'validation_failed', 'limit must be an integer');
+    const limit = transcriptLimit(ctx.query.get('limit'));
     // Cursor mode for live polling: entries written after `after`, in write order.
     const afterParam = ctx.query.get('after');
     if (afterParam !== null) {
