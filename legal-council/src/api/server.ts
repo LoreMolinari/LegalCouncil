@@ -340,19 +340,26 @@ function logRequest(
       if (caseId) entry.caseId = redactForStorage(caseId);
       if (runId) entry.runId = redactForStorage(runId);
     }
-    process.stderr.write(JSON.stringify(entry) + '\n');
+    writeLogEntry(entry);
   } catch {
     // matchRoute may throw for unmatched paths; log best-effort.
-    process.stderr.write(
-      JSON.stringify({
-        reqId: randomUUID(),
-        method: req.method ?? 'GET',
-        route: loggedPath(pathname),
-        status: res.statusCode ?? 500,
-        duration: Math.round(Number(process.hrtime.bigint() - startTime) / 1_000_000),
-      }) + '\n',
-    );
+    writeLogEntry({
+      reqId: randomUUID(),
+      method: req.method ?? 'GET',
+      route: loggedPath(pathname),
+      status: res.statusCode ?? 500,
+      duration: Math.round(Number(process.hrtime.bigint() - startTime) / 1_000_000),
+    });
   }
+}
+
+/** JSON escapes C0 controls only; some terminals also act on DEL and the C1 range. */
+function writeLogEntry(entry: Record<string, unknown>): void {
+  const line = JSON.stringify(entry).replace(
+    /[\x7f-\x9f]/g,
+    (char) => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`,
+  );
+  process.stderr.write(`${line}\n`);
 }
 
 function corsHeaders(origin: string): Record<string, string> {

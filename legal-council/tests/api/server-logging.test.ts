@@ -56,6 +56,19 @@ describe('request completion logging', () => {
     }
   });
 
+  it('escapes terminal control characters from the request path', async () => {
+    const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
+    try {
+      await fetch(`${base}/zz%C2%9B31m%7F%1B[0m`);
+      const line = String(write.mock.calls[0][0]);
+      // eslint-disable-next-line no-control-regex
+      expect(line).not.toMatch(/[\x00-\x09\x0b-\x1f\x7f-\x9f]/);
+      expect(JSON.parse(line).route).toContain('\u009b31m');
+    } finally {
+      write.mockRestore();
+    }
+  });
+
   it('logs the pathname as a fallback when route parameter decoding fails', async () => {
     const write = vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     try {
