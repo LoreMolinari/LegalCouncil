@@ -70,9 +70,19 @@ async function assertUnlinkedDirectory(dir: string): Promise<void> {
   if ((await fsp.realpath(dir)) !== dir) throw linkError();
 }
 
+/** Whether the path is a link, also one whose target is missing, which `mkdir` reports as ENOENT. */
+async function isLink(path: string): Promise<boolean> {
+  return (await fsp.lstat(path).catch(ignoreMissing))?.isSymbolicLink() ?? false;
+}
+
+function ignoreMissing(error: NodeJS.ErrnoException): undefined {
+  if (error.code !== 'ENOENT') throw error;
+}
+
 /** Create the canonical folder of a case, checking each parent folder before writing into it. */
 export async function createManagedDirectory(dir: string): Promise<void> {
   for (const folder of [dirname(dirname(dir)), dirname(dir), dir]) {
+    if (await isLink(folder)) throw linkError();
     await fsp.mkdir(folder, { recursive: true, mode: 0o700 });
     await assertUnlinkedDirectory(folder);
   }
@@ -81,6 +91,7 @@ export async function createManagedDirectory(dir: string): Promise<void> {
 /** The synchronous form of `createManagedDirectory`. */
 export function createManagedDirectorySync(dir: string): void {
   for (const folder of [dirname(dirname(dir)), dirname(dir), dir]) {
+    if (fs.lstatSync(folder, { throwIfNoEntry: false })?.isSymbolicLink()) throw linkError();
     fs.mkdirSync(folder, { recursive: true, mode: 0o700 });
     if (fs.realpathSync(folder) !== folder) throw linkError();
   }

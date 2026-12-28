@@ -118,6 +118,31 @@ describe('managed file writes and removals', () => {
     expect(await fs.readdir(elsewhere)).toEqual([]);
   });
 
+  it.each(['.legal-council', join('.legal-council', 'documents')])(
+    'refuses an upload when %s is a dangling link, and creates nothing',
+    async (linked) => {
+      const caseId = `dangling-${basename(linked).replace('.', '')}`;
+      newCase(caseId);
+      const home = mkdtempSync(join(outside, 'home-'));
+      const missing = join(outside, `missing-${basename(linked)}`);
+      await fs.mkdir(join(home, linked, '..'), { recursive: true });
+      await fs.symlink(missing, join(home, linked), 'dir');
+      vi.stubEnv('HOME', home);
+      const refusal = {
+        code: 'validation',
+        message: expect.stringContaining('must not contain symbolic links'),
+      };
+      expect(() => uploadDocument(db, caseId, input('a.txt'))).toThrow(
+        expect.objectContaining(refusal),
+      );
+      await expect(uploadDocumentWithText(db, caseId, input('a.txt'))).rejects.toMatchObject(
+        refusal,
+      );
+      expect(existsSync(missing)).toBe(false);
+      expect(listDocuments(db, caseId)).toHaveLength(0);
+    },
+  );
+
   it('never writes through an existing file or link at the target', async () => {
     newCase('write-planted-link');
     fixedUuid.value = '00000000-0000-4000-8000-000000000001';

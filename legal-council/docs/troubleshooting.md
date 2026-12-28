@@ -26,6 +26,7 @@ In messages, `lc` means `node dist/cli/index.js`, run from `legal-council/`.
 | `The document could not be read: ... _rels/.rels ...` | The DOCX file is damaged: its package relationships (`_rels/.rels`) must name exactly one main document part, and that part must be in the file. Open the file in a word processor, save it again as DOCX, then upload it |
 | `The dossier is finalized` | Select **Reopen dossier** in the web interface before you change the text or the documents. The CLI has no reopen command |
 | A side is refused at upload | Civil cases accept `attore`, `convenuto`, and `sistema`. Criminal cases accept `difesa`, `pm`, `parte_civile`, and `sistema` |
+| `The managed document path must not contain symbolic links` | `~/.legal-council`, its `documents` folder or the case folder is a link, even one whose target is missing. Replace the link with a real folder, then upload again |
 
 ## Provider and keys
 
