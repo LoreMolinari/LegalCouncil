@@ -273,7 +273,9 @@ export function createApiServer(options: ApiServerOptions): ApiServer {
           resolve({
             host,
             port: address.port,
-            url: `http://${host === '::1' ? '[::1]' : host}:${address.port}`,
+            // The bound address, not the name: `localhost` covers two loopback families and only
+            // one is bound here, so another local user could answer on the other.
+            url: `http://${address.family === 'IPv6' ? `[${address.address}]` : address.address}:${address.port}`,
           });
         });
       });
