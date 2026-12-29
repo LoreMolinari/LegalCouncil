@@ -6,7 +6,9 @@
 
 ![A simulated hearing in the courtroom view](./docs/images/courtroom.png)
 
-[Watch the demo video (English, 1:18)](./docs/demo/legal-council-demo.en.mp4)
+## Demo
+
+https://github.com/user-attachments/assets/6f1160c1-a732-4f86-bb0e-d0ffc655020c
 
 ## How it works
 
