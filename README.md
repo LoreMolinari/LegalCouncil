@@ -6,6 +6,8 @@
 
 ![A simulated hearing in the courtroom view](./docs/images/courtroom.png)
 
+[Watch the demo video (English, 1:18)](./docs/demo/legal-council-demo.en.mp4)
+
 ## How it works
 
 ```mermaid
@@ -58,7 +60,7 @@ The demo opens the browser with sample cases. It uses an offline mock provider w
 | --- | --- |
 | [`legal-council/`](./legal-council/) | The application: CLI, local API, engine, web interface (`gui/`), tests, and guides (`docs/`) |
 | [`legal-council/demo-docs/`](./legal-council/demo-docs/README.md) | Invented documents for the two demo cases |
-| [`docs/`](./docs/) | Decision records, screenshots, and notes for coding agents |
+| [`docs/`](./docs/) | Decision records, screenshots, demo videos, and notes for coding agents |
 | [`.design/`](./.design/DESIGN.md) | Design specification of the web interface theme |
 | [`.agents/skills/`](./.agents/skills/) | Verification recipes for coding agents |
 
